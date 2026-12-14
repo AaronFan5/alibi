@@ -144,8 +144,10 @@ def serve(project):
     url = f"http://127.0.0.1:{srv.server_address[1]}/"
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     print(f"Alibi settings: {url}  (waiting for Save; Ctrl+C to cancel)", flush=True)
-    try: webbrowser.open(url)
-    except Exception: pass
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from openurl import open_url
+    if not open_url(url):
+        print('Could not open a browser. Open this link yourself: ' + url, flush=True)
     done.wait(timeout=900)
     srv.shutdown()
     print("Saved to " + target if done.is_set() else "No changes saved.")

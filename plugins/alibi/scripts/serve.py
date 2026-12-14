@@ -85,8 +85,10 @@ def main():
     open(os.path.join(D, "serve.url"), "w").write(url)
     print("Alibi review: " + url, flush=True)
     if "--no-open" not in sys.argv:
-        try: webbrowser.open(url)
-        except Exception: pass
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from openurl import open_url
+        if not open_url(url):
+            print('Could not open a browser. Open this link yourself: ' + url, flush=True)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     while time.time() - state["last"] < 7200 or (state["proc"] and state["proc"].poll() is None):
         time.sleep(5)
