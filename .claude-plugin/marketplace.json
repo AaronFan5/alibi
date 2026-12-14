@@ -1,0 +1,12 @@
+{
+  "name": "alibi-plugins",
+  "description": "Alibi: every agent run comes with an alibi.",
+  "owner": { "name": "AI Optimizer" },
+  "plugins": [
+    {
+      "name": "alibi",
+      "source": "./plugins/alibi",
+      "description": "Done-means checklist and questions before an agent run, then an independent review page with a run map, red flags and code locations."
+    }
+  ]
+}
