@@ -19,6 +19,9 @@ The first word is the box id (g1.. or a1.. for goals, d1.., c1.., or flagN). The
    - Save the current state first: `git stash push -u -m "alibi before redo <id>"` (tell the user it's in git stash).
    - `git checkout <snap> -- .` then delete untracked files that were not in `untracked_then` (never touch `.alibi/`).
    - Drop the decision and everything noted after it from map.jsonl (keep earlier lines).
-4. Record the note as a goal: append `{"id": "g<next number>", "text": "<the note as one short requirement>", "q": "Redo <id>", "a": "<note verbatim>"}` to `goals` in brief.json (if the brief has no `goals`, append `{"q": "Redo <id>", "a": "<note verbatim>"}` to `qa` instead). It shows on the map as its own branch.
+4. Record the note by updating the goal it belongs to, not by adding a competing one:
+   - Find the goal the box serves: the box itself if it is a goal (gN/aN); otherwise the goal its `for`/`links_to` points at in map.jsonl or review.json; for a flag, the goal its text is about.
+   - If the note changes what that goal should be (for example "raise an error instead of returning 0"), rewrite that goal in brief.json in place: set `text` to the new requirement, `a` to the note verbatim, and keep the old wording in `was` (for example `"was": "Return 0"`). Do not add a second goal for the same thing, and drop the old decisions and checks for that goal from map.jsonl so the map shows only the new path.
+   - Only if the note adds something new that no goal covers, append `{"id": "g<next number>", "text": "<the note as one short requirement>", "q": "Redo <id>", "a": "<note verbatim>"}` to `goals` (if the brief has no `goals`, append `{"q": "Redo <id>", "a": "<note verbatim>"}` to `qa`).
 5. `touch .alibi/active` and work as in phase 2 of `alibi:start`: note decisions and checks with mapnote.py, linking to the new answer id, and run `mapnote.py show` before you finish.
 6. Run `alibi:review` again so the page is rebuilt with a fresh review.
