@@ -17,13 +17,40 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 state = {"proc": None, "box": None, "started": 0, "last": time.time()}
 LOG = os.path.join(D, "redo.log")
 
+def activity():
+    """Last thing the background agent did, in plain words, from its stream-json log."""
+    last, result = "", None
+    if not os.path.exists(LOG):
+        return last, result
+    for line in open(LOG, errors="replace"):
+        try:
+            ev = json.loads(line)
+        except Exception:
+            continue
+        if ev.get("type") == "assistant":
+            for c in (ev.get("message") or {}).get("content") or []:
+                if c.get("type") == "tool_use":
+                    i = c.get("input") or {}
+                    name = c.get("name", "")
+                    what = i.get("file_path") or i.get("path") or i.get("description") or i.get("command") or i.get("pattern") or ""
+                    what = os.path.basename(what) if (i.get("file_path") or i.get("path")) else str(what)
+                    verb = {"Edit": "Editing", "Write": "Writing", "Read": "Reading", "Bash": "Running", "Grep": "Searching",
+                            "Glob": "Looking for files", "Task": "Starting reviewer", "Agent": "Starting reviewer"}.get(name, name)
+                    last = (verb + " " + what).strip()[:90]
+                elif c.get("type") == "text" and c.get("text", "").strip():
+                    last = c["text"].strip().split("\n")[0][:90]
+        elif ev.get("type") == "result":
+            result = str(ev.get("result") or "")[:600]
+    return last, result
+
 def status():
     p = state["proc"]
     running = bool(p and p.poll() is None)
     tail = ""
     if os.path.exists(LOG):
         tail = open(LOG, errors="replace").read()[-1500:]
-    return {"running": running, "box": state["box"], "code": None if running or not p else p.returncode,
+    act, result = activity()
+    return {"running": running, "box": state["box"], "doing": act, "result": result, "code": None if running or not p else p.returncode,
             "seconds": int(time.time() - state["started"]) if state["started"] else 0, "log": tail,
             "claude": bool(shutil.which("claude"))}
 
@@ -37,7 +64,7 @@ def start_redo(box, note):
     prompt = (f"/alibi:redo {box} {note}\n\nThis was started from the review page, so nobody is watching: "
               "do not ask questions, keep the current code (no rollback), and finish by running alibi:review "
               "but do not open a browser.")
-    argv = [exe, "-p", prompt, "--permission-mode", "acceptEdits",
+    argv = [exe, "-p", prompt, "--output-format", "stream-json", "--verbose", "--permission-mode", "acceptEdits",
             "--allowedTools", "Read,Edit,Write,Glob,Grep,Task,Bash(git:*),Bash(python3:*)"]
     log = open(LOG, "w")
     log.write(f"Redo {box}: {note}\n\n"); log.flush()
