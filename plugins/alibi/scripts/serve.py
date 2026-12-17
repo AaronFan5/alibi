@@ -5,7 +5,8 @@
 
 The page works as a plain file too; then Redo gives a command to paste instead.
 Redo runs `claude -p "/alibi:redo <box> <note>"` in the project, with file edits allowed
-and shell limited to git and python3. Stops after 2 hours without requests.
+and shell limited to git and python3. If the run was made in Codex (.alibi/host says "codex"),
+it runs `codex exec --full-auto` with the alibi-redo skill instead. Stops after 2 hours without requests.
 """
 import json, re, os, shutil, subprocess, sys, threading, time, webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -16,6 +17,10 @@ PROJ = os.path.dirname(D)
 HERE = os.path.dirname(os.path.abspath(__file__))
 state = {"proc": None, "box": None, "started": 0, "last": time.time()}
 LOG = os.path.join(D, "redo.log")
+
+def host():
+    try: return open(os.path.join(D, "host")).read().strip() or "claude"
+    except Exception: return "claude"
 
 def activity():
     """Last thing the background agent did, in plain words, from its stream-json log."""
@@ -41,6 +46,17 @@ def activity():
                     last = c["text"].strip().split("\n")[0][:90]
         elif ev.get("type") == "result":
             result = str(ev.get("result") or "")[:600]
+        elif str(ev.get("type", "")).startswith("item.") and isinstance(ev.get("item"), dict):
+            it = ev["item"]  # codex exec --json
+            k = it.get("type") or it.get("item_type") or ""
+            if k == "command_execution":
+                last = ("Running " + str(it.get("command", "")))[:90]
+            elif k == "file_change":
+                ch = it.get("changes") or []
+                last = ("Editing " + ", ".join(os.path.basename(str(c.get("path", ""))) for c in ch if isinstance(c, dict)))[:90]
+            elif k in ("agent_message", "assistant_message") and str(it.get("text", "")).strip():
+                last = str(it["text"]).strip().split("\n")[0][:90]
+                if ev.get("type") == "item.completed": result = str(it["text"])[:600]
     return last, result
 
 def status():
@@ -52,20 +68,36 @@ def status():
     act, result = activity()
     return {"running": running, "box": state["box"], "doing": act, "result": result, "code": None if running or not p else p.returncode,
             "seconds": int(time.time() - state["started"]) if state["started"] else 0, "log": tail,
-            "claude": bool(shutil.which("claude"))}
+            "claude": bool(shutil.which("codex" if host() == "codex" else "claude")), "host": host()}
 
 def start_redo(box, note):
-    exe = shutil.which("claude")
-    if not exe:
-        return False, "Claude Code (the claude command) was not found on this computer."
     if state["proc"] and state["proc"].poll() is None:
         return False, "A redo is already running."
     note = " ".join(note.split())[:2000]
+    if host() == "codex":
+        return start_redo_codex(box, note)
+    exe = shutil.which("claude")
+    if not exe:
+        return False, "Claude Code (the claude command) was not found on this computer."
     prompt = (f"/alibi:redo {box} {note}\n\nThis was started from the review page, so nobody is watching: "
               "do not ask questions, keep the current code (no rollback), and finish by running alibi:review "
               "but do not open a browser.")
     argv = [exe, "-p", prompt, "--output-format", "stream-json", "--verbose", "--permission-mode", "acceptEdits",
             "--allowedTools", "Read,Edit,Write,Glob,Grep,Task,Bash(git:*),Bash(python3:*)"]
+    log = open(LOG, "w")
+    log.write(f"Redo {box}: {note}\n\n"); log.flush()
+    state.update(proc=subprocess.Popen(argv, cwd=PROJ, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL),
+                 box=box, started=time.time())
+    return True, "started"
+
+def start_redo_codex(box, note):
+    exe = shutil.which("codex")
+    if not exe:
+        return False, "Codex (the codex command) was not found on this computer."
+    prompt = (f"Use the alibi-redo skill with these arguments: {box} {note}\n\nThis was started from the review page, "
+              "so nobody is watching: do not ask questions, keep the current code (no rollback), and finish by running "
+              "the alibi-review skill but do not open a browser.")
+    argv = [exe, "exec", "--full-auto", "--json", prompt]
     log = open(LOG, "w")
     log.write(f"Redo {box}: {note}\n\n"); log.flush()
     state.update(proc=subprocess.Popen(argv, cwd=PROJ, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL),

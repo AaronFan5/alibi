@@ -1,0 +1,12 @@
+{
+  "name": "alibi-plugins",
+  "interface": { "displayName": "Alibi" },
+  "plugins": [
+    {
+      "name": "alibi",
+      "source": { "source": "local", "path": "./plugins/alibi-codex" },
+      "policy": { "installation": "AVAILABLE" },
+      "category": "Coding"
+    }
+  ]
+}
