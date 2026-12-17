@@ -2,7 +2,7 @@
 
 A plugin for agent runs you don't watch step by step, whether that's ten minutes or all night. Every run comes with an alibi: what you asked for, what the agent did, and the proof.
 
-For testing purposes, this plugin currently runs inside Claude Code only. The goal is to expand to other AI coding agents (OpenAI's Codex, Google's Gemini CLI and others). Reviews can already use models from other companies (see Setup).
+Alibi runs inside **Claude Code** and, as of this version, **OpenAI's Codex** (see [Codex](#codex), new and not yet tested against a real Codex account). Gemini CLI is next. Reviews can already use models from other companies (see Setup).
 
 ## Setup
 
@@ -33,3 +33,36 @@ As a prototype, Alibi has been tested with Claude reviewers only. OpenAI and Goo
 3. **Review:** when the agent finishes, `/alibi:review` has independent reviewer(s) check every goal. It builds a review page with a verdict, red flags, a tree map, and the exact place in the code for each box. The page opens in your browser.
 4. **Redo:** if you don't like a change, click its box, write what's wrong and press **Redo**. The agent fixes that part in your project and the page updates when it's done. If the page was opened as a plain file, you get a `/alibi:redo` command to paste instead.
 5. **Past runs:** `/alibi:runs` lists this project's runs and `/alibi:runs all` lists every project on this machine. Add `python3 scripts/runs.py gate .alibi` to a pre-push hook to block pushes while the latest run is at risk.
+
+## Codex
+
+Alibi also ships as a Codex plugin (`plugins/alibi-codex`). It does the same thing: a checklist and questions before the run, every step recorded, an independent review page at the end, and Redo from any box.
+
+> **Status: new and not yet run against real Codex.** It is built from Codex's documented plugin, skill, hook and session-log formats and covered by automated tests with a sample Codex session, but the first real run may need small fixes. Please report anything that breaks.
+
+**Install**
+
+```
+codex plugin marketplace add AaronFan5/alibi
+```
+
+Then install **Alibi** from the plugin list in the Codex app (or the CLI's plugin menu, if your version has one) and restart Codex. Codex may ask you to trust Alibi's step hook (`/hooks`); allow it. If you don't, or your Codex doesn't run plugin hooks, Alibi still works: it rebuilds the steps from Codex's own session log when the review starts.
+
+**Use**
+
+| Claude Code | Codex |
+|---|---|
+| `/alibi:start <task>` | `$alibi-start <task>` |
+| `/alibi:review` | `$alibi-review` |
+| `/alibi:redo <box> <note>` | `$alibi-redo <box> <note>` |
+| `/alibi:config` | `$alibi-config` |
+| `/alibi:runs` | `$alibi-runs` |
+
+(Type `$` in Codex to pick a skill, or just ask "use alibi-start to fix ...".)
+
+Differences from Claude Code:
+- **Questions** come as one plain numbered message; answer them in your next message. Codex has no multiple-choice question box.
+- **Reviewers** all run as command-line tools. A Claude reviewer runs through the `claude` command if Claude Code is installed; otherwise Codex reviews instead, and the review says so. Add OpenAI, Google or custom reviewers in `$alibi-config` as before.
+- **Redo** from the review page starts `codex exec --full-auto` in your project, so it can edit files without asking.
+
+**For contributors:** the Claude plugin (`plugins/alibi`) is the source of truth. After changing its scripts or skills, run `python3 tools/sync_codex.py` to copy the scripts and regenerate the Codex skills, then `python3 -m unittest discover -s tests`. The tests fail if the two packages drift apart.

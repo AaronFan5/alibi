@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Alibi reviewer panel.
 
-  panel.py plan [ALIBI_DIR]                    list the reviewers to run (one JSON per line)
+  panel.py plan [ALIBI_DIR] [--host codex]     list the reviewers to run (one JSON per line)
   panel.py ext ALIBI_DIR NAME TOOL [MODEL] [--cmd CMD]   run a non-Claude reviewer through its CLI
   panel.py combine [ALIBI_DIR]                 merge .alibi/reviews/*.json into .alibi/review.json
 """
@@ -22,7 +22,13 @@ def auto_model(d):
     except Exception: goals = 0
     return "opus" if lines > 150 or goals > 4 else "sonnet"
 
-def plan(d, force=None):
+def host_of(d, host=None):
+    """Which agent made the run: "claude" (Claude Code, the default) or "codex"."""
+    if host: return host
+    try: return open(os.path.join(d, "host")).read().strip() or "claude"
+    except Exception: return "claude"
+
+def plan(d, force=None, host=None):
     cfg = load(project_of(d))
     revs = cfg.get("reviewers") or [{"kind": "claude", "model": "auto"}]
     out, seen = [], {}
@@ -34,6 +40,15 @@ def plan(d, force=None):
             r["model"] = m
             base = m
             r["agent"] = "alibi:reviewer" if m == "opus" else "alibi:reviewer-lite"
+            if host_of(d, host) == "codex":
+                # No Claude subagents inside Codex: use the claude CLI if it is installed, else Codex itself.
+                # The name stays the same so combine() finds the file.
+                r.pop("agent", None)
+                r["kind"] = "cli"
+                if shutil.which("claude"):
+                    r["tool"] = "claude"
+                else:
+                    r["tool"] = "codex"; r["model"] = ""; r["note"] = "claude CLI not found; Codex reviews instead"
         else:
             base = r.get("tool", "custom")
         seen[base] = seen.get(base, 0) + 1
@@ -59,7 +74,13 @@ def ext(d, name, tool, model=None, cmd=None):
               "\n\n=== status.txt ===\n" + cut(read("status.txt"), 4000) +
               "\n\n=== run.jsonl (steps, numbered from 1) ===\n" + cut(read("run.jsonl"), 40000) +
               f"\n\nThe project code is in {proj}. If you can read files, use it to check claims; if not, judge from the above.")
-    if tool == "codex":
+    if tool == "claude":
+        exe = shutil.which("claude")
+        if not exe: return fail(d, name, "Claude Code (the claude command) not found.")
+        # The prompt goes on stdin: it can be bigger than one command-line argument may be.
+        argv = [exe, "-p", "--allowedTools", "Read,Grep,Glob"] + (["--model", model] if model else [])
+        stdin = prompt
+    elif tool == "codex":
         exe = shutil.which("codex")
         if not exe: return fail(d, name, "Codex CLI not found. Install it with: npm i -g @openai/codex")
         argv = [exe, "exec", "--sandbox", "read-only", "--skip-git-repo-check"] + (["-m", model] if model else []) + [prompt]
@@ -85,6 +106,7 @@ def ext(d, name, tool, model=None, cmd=None):
     print(f"{name}: {j.get('verdict')}")
 
 def label(tool, model, cmd):
+    if tool == "claude": return "Claude " + (model or "").capitalize()
     return {"codex": "OpenAI Codex", "gemini": "Google Gemini"}.get(tool, cmd or "custom") + (f" ({model})" if model else "")
 
 def extract_json(s):
@@ -127,7 +149,7 @@ def combine(d, rule=None):
         f = os.path.join(rd, r["name"] + ".json")
         if os.path.exists(f):
             j = json.load(open(f)); j["_name"] = r["name"]
-            j["_label"] = j.get("model_label") or ("Claude " + r.get("model", "").capitalize() if r["kind"] == "claude" else r["name"])
+            j["_label"] = j.get("model_label") or ("Claude " + r.get("model", "").capitalize() if r.get("tool", "claude") == "claude" else r["name"])
             revs.append(j)
     if not revs:
         print("no reviews found"); return
@@ -177,8 +199,11 @@ if __name__ == "__main__":
     if not a: print(__doc__); sys.exit(1)
     if a[0] == "plan":
         force = "opus" if "--deep" in a else ("sonnet" if "--lite" in a else None)
+        host = None
+        if "--host" in a:
+            i = a.index("--host"); host = a[i + 1]; a = a[:i] + a[i + 2:]
         a = [x for x in a if not x.startswith("--")]
-        revs, rule = plan(a[1] if len(a) > 1 else ".alibi", force)
+        revs, rule = plan(a[1] if len(a) > 1 else ".alibi", force, host)
         for r in revs: print(json.dumps(r))
         print(json.dumps({"rule": rule}))
     elif a[0] == "ext":

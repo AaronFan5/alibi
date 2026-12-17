@@ -1,0 +1,14 @@
+{
+  "name": "alibi",
+  "version": "0.1.2",
+  "description": "Writes a done-means checklist and asks only what is unclear before a Codex run, records every step, then builds a review page: a map of the run checked against every goal, with red flags and code locations.",
+  "author": { "name": "AI Optimizer" },
+  "license": "UNLICENSED",
+  "skills": "./skills/",
+  "hooks": "./hooks/hooks.json",
+  "interface": {
+    "displayName": "Alibi",
+    "shortDescription": "Every agent run comes with an alibi: goals, a step map and an independent review.",
+    "category": "Coding"
+  }
+}
