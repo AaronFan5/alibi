@@ -1,0 +1,156 @@
+#!/usr/bin/env python3
+"""Tests for running Alibi's Codex version outside a Unix shell (Windows PowerShell or cmd).
+
+The Codex skills must only ask for single Python commands, run.py must do the bookkeeping the
+skills used to do with rm/touch/date/&, and big reviewer prompts must go on stdin (Windows caps a
+command line at about 32,000 characters)."""
+import json, os, re, subprocess, sys, time, unittest
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from test_codex import CODEX_PLUGIN, PY, SCRIPTS, Project, run
+
+RUN = os.path.join(SCRIPTS, "run.py")
+REVIEW = {"verdict": "OK", "top_flag": "", "goals": [{"id": "g1", "text": "r() rounds to 2 places", "status": "MET", "evidence": "x"}],
+          "phases": [], "nodes": [], "flags": []}
+
+
+class TestSkillsAreShellNeutral(unittest.TestCase):
+    # Things that work in bash but not in Windows cmd and/or Windows PowerShell 5.1.
+    BAD = [r"&&", r"\|\|", r"\bdate \+", r"\brm -", r"\bmkdir -p\b", r"\btouch \.", r"2>/dev/null", r"\$PWD",
+           r"`[^`]* & [^`]*`", r"\bwait`", r"\becho [^`]*>"]
+
+    def test_no_unix_only_shell_in_codex_skills(self):
+        for name in sorted(os.listdir(os.path.join(CODEX_PLUGIN, "skills"))):
+            text = open(os.path.join(CODEX_PLUGIN, "skills", name, "SKILL.md")).read()
+            for pat in self.BAD:
+                m = re.search(pat, text)
+                self.assertIsNone(m, f"{name}: Unix-only shell {m and m.group(0)!r}")
+
+    def test_skills_say_how_to_find_python_on_windows(self):
+        for name in sorted(os.listdir(os.path.join(CODEX_PLUGIN, "skills"))):
+            text = open(os.path.join(CODEX_PLUGIN, "skills", name, "SKILL.md")).read()
+            if "python3" in text:
+                self.assertIn("use `python` instead, or `py -3`", text, name)
+
+
+class TestRunBookkeeping(unittest.TestCase):
+    def setUp(self):
+        self.p = Project()
+
+    def tearDown(self):
+        self.p.close()
+
+    def rp(self, *a):
+        r = run([PY, RUN, *a], cwd=self.p.proj, env=self.p.env())
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        return r.stdout
+
+    def f(self, name):
+        return os.path.join(self.p.alibi, name)
+
+    def test_begin_clears_last_run_and_starts_recording(self):
+        for n in ("run.jsonl", "review.json", "hook_seen", "codex_log_upto"):
+            open(self.f(n), "w").write("old")
+        os.makedirs(self.f("reviews"), exist_ok=True)
+        open(os.path.join(self.f("reviews"), "x.json"), "w").write("{}")
+        os.makedirs(self.f("runs"), exist_ok=True)  # past runs must survive
+        self.rp("begin", ".alibi", "--host", "codex")
+        for n in ("run.jsonl", "review.json", "hook_seen", "codex_log_upto", "reviews"):
+            self.assertFalse(os.path.exists(self.f(n)), n)
+        self.assertTrue(os.path.isdir(self.f("runs")))
+        self.assertTrue(os.path.exists(self.f("active")))
+        self.assertEqual(open(self.f("host")).read().strip(), "codex")
+        self.assertLess(abs(int(open(self.f("started_at")).read()) - time.time()), 5)
+        exclude = open(os.path.join(self.p.proj, ".git", "info", "exclude")).read()
+        self.assertIn(".alibi/", exclude.split())
+        self.rp("begin", ".alibi", "--host", "codex")  # twice: no duplicate exclude line
+        self.assertEqual(open(os.path.join(self.p.proj, ".git", "info", "exclude")).read().split().count(".alibi/"), 1)
+
+    def test_begin_without_host_is_a_claude_run(self):
+        open(self.f("host"), "w").write("codex\n")
+        self.rp("begin", ".alibi")
+        self.assertFalse(os.path.exists(self.f("host")))
+
+    def test_stop_then_resume(self):
+        self.rp("begin", ".alibi", "--host", "codex")
+        self.rp("stop", ".alibi")
+        self.assertFalse(os.path.exists(self.f("active")))
+        self.rp("resume", ".alibi")
+        self.assertTrue(os.path.exists(self.f("active")))
+        self.assertEqual(open(self.f("host")).read().strip(), "codex")  # a redo keeps the run
+
+    def test_stop_fills_steps_from_codex_log(self):
+        started = self.p.start_run()
+        self.p.session_log(started)
+        self.rp("stop", ".alibi")
+        self.assertGreater(len(open(self.f("run.jsonl")).read().splitlines()), 0)
+
+    def test_diff_saves_changes_but_not_alibi(self):
+        self.rp("begin", ".alibi", "--host", "codex")
+        open(os.path.join(self.p.proj, "calc.py"), "w").write("def r(x):\n    return round(x, 2)  # café\n")
+        open(os.path.join(self.p.proj, "new.py"), "w").write("x = 1\n")
+        out = self.rp("diff", ".alibi")
+        patch = open(self.f("patch.diff"), encoding="utf-8").read()
+        self.assertIn("round(x, 2)  # café", patch)
+        self.assertNotIn(".alibi", patch)
+        status = open(self.f("status.txt")).read()
+        self.assertIn("new.py", status)
+        self.assertNotIn(".alibi", status)
+        self.assertIn("1 changed file", out)
+
+
+class TestPanelInOneCommand(unittest.TestCase):
+    def setUp(self):
+        self.p = Project()
+        self.p.start_run()
+        os.makedirs(os.path.join(self.p.tmp, ".alibi"), exist_ok=True)
+        # Two reviewers from different companies, so they run side by side.
+        json.dump({"reviewers": [{"kind": "claude", "model": "auto"}, {"kind": "cli", "tool": "gemini", "model": ""}], "rule": "any-red"},
+                  open(os.path.join(self.p.tmp, ".alibi", "config.json"), "w"))
+
+    def tearDown(self):
+        self.p.close()
+
+    def fake(self, name, review):
+        args = os.path.join(self.p.tmp, name + "-args")
+        stdin = os.path.join(self.p.tmp, name + "-stdin")
+        self.p.fake_cli(name, f'printf "%s\\n" "$@" > {args}\ncat > {stdin}\nsleep 1\ncat <<"EOF"\n{json.dumps(review)}\nEOF\n')
+        return args, stdin
+
+    def test_panel_runs_all_reviewers_with_prompt_on_stdin(self):
+        cargs, cstdin = self.fake("codex", REVIEW)
+        gargs, gstdin = self.fake("gemini", dict(REVIEW, verdict="AT RISK", top_flag="empty list crashes",
+                                                  flags=[{"severity": "red", "text": "empty list crashes", "steps": None}]))
+        # A brief bigger than a Windows command line may be.
+        brief = json.load(open(os.path.join(self.p.alibi, "brief.json")))
+        brief["task"] = "x" * 40000
+        json.dump(brief, open(os.path.join(self.p.alibi, "brief.json"), "w"))
+        t = time.time()
+        r = run([PY, RUN, "panel", ".alibi", "--host", "codex"], cwd=self.p.proj, env=self.p.env())
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertLess(time.time() - t, 1.9 + 3, "reviewers should run at the same time")
+        self.assertIn("claude CLI not found", r.stdout)
+        self.assertIn("Combined verdict: AT RISK", r.stdout, r.stdout)
+        for args, stdin in ((cargs, cstdin), (gargs, gstdin)):
+            a = open(args).read()
+            self.assertLess(len(a), 2000, "the prompt must not be on the command line")
+            self.assertIn("=== brief.json ===", open(stdin).read())
+        self.assertEqual(open(cargs).read().splitlines()[-1], "-")  # codex exec - : read the prompt from stdin
+        self.assertTrue(os.path.exists(os.path.join(self.p.alibi, "review.json")))
+
+
+class TestUtf8OnWindows(unittest.TestCase):
+    def test_open_defaults_to_utf8_when_os_is_windows(self):
+        code = ("import os, sys; os.name = 'nt'; sys.path.insert(0, %r); import wincompat; "
+                "f = open(%r, 'w'); print(f.encoding); f.close()") % (SCRIPTS, os.devnull)
+        r = subprocess.run([PY, "-X", "utf8=0", "-c", code], capture_output=True, text=True,
+                           env=dict(os.environ, PYTHONUTF8="0", LC_ALL="C", PYTHONCOERCECLOCALE="0"))
+        self.assertEqual(r.stdout.strip(), "utf-8", r.stderr)
+
+    def test_every_script_loads_it(self):
+        for f in sorted(os.listdir(SCRIPTS)):
+            if f.endswith(".py") and f != "wincompat.py":
+                self.assertIn("import wincompat", open(os.path.join(SCRIPTS, f)).read(), f)
+
+
+if __name__ == "__main__":
+    unittest.main()

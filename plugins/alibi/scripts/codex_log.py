@@ -13,6 +13,7 @@ run's start), unless --force is given. Otherwise it appends the run's steps to r
 remembers the last one it added (.alibi/codex_log_upto) so running it again adds only newer steps.
 Never edits project files.
 """
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import wincompat  # noqa: E402,F401  (UTF-8 on Windows)
 import glob, json, os, sys, time
 from datetime import datetime
 

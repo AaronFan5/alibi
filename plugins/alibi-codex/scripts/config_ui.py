@@ -4,6 +4,7 @@
   config_ui.py [--project DIR]     open the page (saves to DIR/.alibi/config.json if --project, else ~/.alibi/config.json)
   config_ui.py show [DIR]          print the settings that apply in DIR
 """
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import wincompat  # noqa: E402,F401  (UTF-8 on Windows)
 import json, os, sys, threading, webbrowser
 from http.server import BaseHTTPRequestHandler, HTTPServer
 

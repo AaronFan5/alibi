@@ -8,14 +8,15 @@ description: Build the Alibi review page for the current Codex run: a map of wha
 
 **Where Alibi's scripts are:** this file is `<PLUGIN>/skills/alibi-review/SKILL.md`. Below, `<PLUGIN>` means that plugin folder: write its absolute path into every command (each shell command runs on its own, so don't rely on a variable set in an earlier one). Run every command from the project root.
 
-1. Stop recording, and fill in the steps from Codex's own session log if the step hook did not record them: `rm -f .alibi/active && python3 "<PLUGIN>/scripts/codex_log.py" .alibi`
-2. Save the change set: `git diff HEAD -- . ':(exclude).alibi' > .alibi/patch.diff 2>/dev/null; git status --short -- . ':(exclude).alibi' > .alibi/status.txt 2>/dev/null` (include untracked files with `git add -N . && git diff HEAD -- . ':(exclude).alibi' > .alibi/patch.diff` only if the user's repo is fine with intent-to-add; otherwise list them from status.txt).
-3. Run the reviewer panel. List the reviewers from the user's settings (`$alibi-config`):
-   `python3 "<PLUGIN>/scripts/panel.py" plan .alibi --host codex` (add `--deep` or `--lite` if the user said so).
-   Each line is one reviewer with a `name`; the last line is the combine rule. Inside Codex every reviewer runs through a command-line tool: Claude reviewers through the `claude` CLI if it is installed, otherwise Codex reviews instead (the line says so in `note`; mention it at the end). Clear old results first: `rm -rf .alibi/reviews && mkdir -p .alibi/reviews`. Then start them all at once in one command and wait for all of them, for example:
-   `python3 "<PLUGIN>/scripts/panel.py" ext .alibi NAME1 TOOL1 "MODEL1" & python3 "<PLUGIN>/scripts/panel.py" ext .alibi NAME2 TOOL2 "MODEL2" & wait`
-   (add `--cmd "CMD"` for a custom reviewer; use `""` when a line has no model). Each can take several minutes. If one reports ERROR (for example its CLI is not installed), go on with the others and mention it at the end.
-   Reviewers must not edit project files. When all have finished, merge them: `python3 "<PLUGIN>/scripts/panel.py" combine .alibi`. This writes `.alibi/review.json` with the combined verdict, every reviewer's verdict, and the flags tagged by who raised them.
+**Python:** the commands below start with `python3`. Where that command does not exist (usual on Windows), use `python` instead, or `py -3`: check once with `--version` and use the one that works for every command. If none works, tell the user Alibi needs Python 3 (on Windows, install it from python.org and tick "Add python.exe to PATH") and stop. Every step is a single Python command, so it works the same in PowerShell, cmd, bash or zsh.
+
+1. Stop recording, and fill in the steps from Codex's own session log if the step hook did not record them:
+   `python3 "<PLUGIN>/scripts/run.py" stop .alibi`
+2. Save the change set (tracked changes go in `.alibi/patch.diff`; new untracked files are listed in `.alibi/status.txt`):
+   `python3 "<PLUGIN>/scripts/run.py" diff .alibi`
+3. Run the reviewer panel from the user's settings (`$alibi-config`). One command starts every reviewer at once, waits for all of them, and merges their verdicts into `.alibi/review.json`:
+   `python3 "<PLUGIN>/scripts/run.py" panel .alibi --host codex` (add `--deep` or `--lite` if the user said so).
+   It can take several minutes: give it a long timeout (20 minutes) and don't stop it early. Inside Codex every reviewer runs through a command-line tool: Claude reviewers through the `claude` CLI if it is installed, otherwise Codex reviews instead (the output says so in a `note:` line; mention it at the end). If a reviewer reports ERROR (for example its CLI is not installed), the others still count; mention it at the end. Reviewers must not edit project files.
 4. Render the page: `python3 "<PLUGIN>/scripts/render.py" .alibi`
    This writes `.alibi/review.html`.
 5. Keep the run: `python3 "<PLUGIN>/scripts/runs.py" save .alibi`
