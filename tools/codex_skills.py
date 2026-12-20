@@ -52,7 +52,11 @@ new3 = '''3. Run the reviewer panel from the user's settings (`$alibi-config`). 
    It can take several minutes: give it a long timeout (20 minutes) and don't stop it early. Inside Codex every reviewer runs through a command-line tool: Claude reviewers through the `claude` CLI if it is installed, otherwise Codex reviews instead (the output says so in a `note:` line; mention it at the end). If a reviewer reports ERROR (for example its CLI is not installed), the others still count; mention it at the end. Reviewers must not edit project files.
 '''
 b = b.replace(old3, new3)
-b = b.replace('so the Redo button on each box can start the agent directly.', 'so the Redo button on each box can start Codex directly.')
+i = b.index('6. Open the page'); j = b.index('7. Tell the user')
+b = b[:i] + '''6. Open the page (skip if the user said not to, or the session is headless or remote):
+   `python3 "<PLUGIN>/scripts/run.py" serve .alibi`
+   It starts a small server on its own (so it keeps running after this command ends), opens the browser, and prints a `http://127.0.0.1:...` link: show that link to the user so they can open it if no browser appears. On that page the Redo button on each box can start Codex directly. The server stops by itself after 2 hours without use. If it could not start, it prints the path of `.alibi/review.html`: give the user that path instead (opened as a file, Redo gives a command to paste; in Codex, type `$alibi-redo` followed by the box id and note instead of the `/alibi:redo` it shows).
+''' + b[j:]
 b = b.replace('(then Redo gives a command to paste)', '(then Redo gives a command to paste; in Codex, type `$alibi-redo` followed by the box id and note instead of the `/alibi:redo` it shows)')
 b = b.replace("offer `/alibi:review --deep` for a second opinion, or `/alibi:config` to add a reviewer from another company.", "offer `$alibi-review --deep` for a second opinion, or `$alibi-config` to add a reviewer from another company.")
 out['alibi-review'] = head('alibi-review', 'Build the Alibi review page for the current Codex run: a map of what the agent did, checked by the reviewer panel against the goals and answers, with red flags. Use after an alibi-start run finishes, or when the user types $alibi-review [--deep|--lite].') + common(b, 'alibi-review')

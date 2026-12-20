@@ -2,7 +2,7 @@
 """Alibi reviewer panel.
 
   panel.py plan [ALIBI_DIR] [--host codex]     list the reviewers to run (one JSON per line)
-  panel.py ext ALIBI_DIR NAME TOOL [MODEL] [--cmd CMD]   run a non-Claude reviewer through its CLI
+  panel.py ext ALIBI_DIR NAME TOOL [MODEL] [--cmd CMD] [--effort LEVEL]   run a reviewer through its CLI
   panel.py combine [ALIBI_DIR]                 merge .alibi/reviews/*.json into .alibi/review.json
 """
 import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import wincompat  # noqa: E402,F401  (UTF-8 on Windows)
@@ -64,7 +64,7 @@ def reviewer_instructions():
 def cut(s, n):
     return s if len(s) <= n else s[:n] + f"\n...[cut {len(s)-n} chars]"
 
-def ext(d, name, tool, model=None, cmd=None):
+def ext(d, name, tool, model=None, cmd=None, effort=None):
     d = os.path.abspath(d); proj = project_of(d)
     read = lambda f: open(os.path.join(d, f)).read() if os.path.exists(os.path.join(d, f)) else ""
     prompt = ("You are one reviewer on a panel. Follow these instructions, but DO NOT write any files and DO NOT edit the project. "
@@ -79,13 +79,14 @@ def ext(d, name, tool, model=None, cmd=None):
         exe = shutil.which("claude")
         if not exe: return fail(d, name, "Claude Code (the claude command) not found.")
         # The prompt goes on stdin: it can be bigger than one command-line argument may be.
-        argv = [exe, "-p", "--allowedTools", "Read,Grep,Glob"] + (["--model", model] if model else [])
+        argv = [exe, "-p", "--allowedTools", "Read,Grep,Glob"] + (["--model", model] if model else []) + (["--effort", effort] if effort else [])
         stdin = prompt
     elif tool == "codex":
         exe = shutil.which("codex")
         if not exe: return fail(d, name, "Codex CLI not found. Install it with: npm i -g @openai/codex")
         # "-" makes Codex read the prompt from stdin. As an argument it would hit Windows' 32K command-line limit.
-        argv = [exe, "exec", "--sandbox", "read-only", "--skip-git-repo-check"] + (["-m", model] if model else []) + ["-"]
+        argv = ([exe, "exec", "--sandbox", "read-only", "--skip-git-repo-check"] + (["-m", model] if model else [])
+                + (["-c", f'model_reasoning_effort="{effort}"'] if effort else []) + ["-"])
         stdin = prompt
     elif tool == "gemini":
         exe = shutil.which("gemini")
@@ -100,17 +101,28 @@ def ext(d, name, tool, model=None, cmd=None):
     try:
         p = subprocess.run(argv, input=stdin, capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=proj, timeout=1200)
         out = p.stdout
+        err = (p.stderr or "").strip()
     except subprocess.TimeoutExpired:
         return fail(d, name, "Timed out after 20 minutes.")
+    except OSError as e:
+        return fail(d, name, f"Could not start {argv[0]}: {e}")
     j = extract_json(out)
-    if not j: return fail(d, name, "No review JSON in the output. Last output: " + out[-400:].strip())
-    j["reviewer"] = name; j["model_label"] = label(tool, model, cmd)
+    if not j:
+        why = (err or out).strip()[-500:]
+        if p.returncode != 0:
+            return fail(d, name, f"The {label(tool, model, cmd)} reviewer stopped with an error (exit {p.returncode}): {why}"
+                                 " Check the model and strength in $alibi-config / /alibi:config.")
+        return fail(d, name, "No review JSON in the output. Last output: " + why)
+    j["reviewer"] = name; j["model_label"] = label(tool, model, cmd) + (f", {effort} effort" if effort else "")
     save(d, name, j)
     print(f"{name}: {j.get('verdict')}")
 
+NAMES = {"gpt-6.2-sol": "GPT-6.2 Sol", "gpt-6.2-astra": "GPT-6.2 Astra", "gpt-6.1-terra": "GPT-6.1 Terra",
+         "gpt-6.1-sol": "GPT-6.1 Sol", "gpt-6-astra": "GPT-6 Astra", "gpt-6-luna": "GPT-6 Luna", "pro": "Pro", "flash": "Flash"}
+
 def label(tool, model, cmd):
     if tool == "claude": return "Claude " + (model or "").capitalize()
-    return {"codex": "OpenAI Codex", "gemini": "Google Gemini"}.get(tool, cmd or "custom") + (f" ({model})" if model else "")
+    return {"codex": "OpenAI Codex", "gemini": "Google Gemini"}.get(tool, cmd or "custom") + (f" ({NAMES.get(model, model)})" if model else "")
 
 def extract_json(s):
     s = re.sub(r"```(?:json)?", "", s)
@@ -178,9 +190,14 @@ def combine(d, rule=None):
     flags.sort(key=lambda f: (f.get("severity") != "red", -len(f["by"])))
     out["flags"] = flags
     out["verdict"] = verdict
-    if risk and verdict == "AT RISK" and not out.get("top_flag"):
+    if not ok:
+        # No reviewer could run, so nothing vouches for this run: show it as at risk and say why.
+        errs = "; ".join(f"{r['_label']}: {r.get('error') or 'no verdict'}" for r in revs)
+        out["top_flag"] = "No reviewer could check this run, so it is unchecked. " + errs
+        out.setdefault("goals", [])
+    elif risk and verdict == "AT RISK" and not out.get("top_flag"):
         out["top_flag"] = (risk[0].get("top_flag") or "")
-    if verdict == "AT RISK" and norm_v(base.get("verdict")) != "AT RISK":
+    if ok and verdict == "AT RISK" and norm_v(base.get("verdict")) != "AT RISK":
         out["top_flag"] = risk[0].get("top_flag") or (flags[0]["text"] if flags else "")
     out["panel"] = [{"name": r["_name"], "label": r["_label"], "verdict": norm_v(r.get("verdict")),
                      "top": r.get("error") or r.get("top_flag") or "",
@@ -213,6 +230,9 @@ if __name__ == "__main__":
         cmd = None
         if "--cmd" in a:
             i = a.index("--cmd"); cmd = a[i + 1]; a = a[:i] + a[i + 2:]
-        ext(a[1], a[2], a[3], a[4] if len(a) > 4 and a[4] else None, cmd)
+        effort = None
+        if "--effort" in a:
+            i = a.index("--effort"); effort = a[i + 1] or None; a = a[:i] + a[i + 2:]
+        ext(a[1], a[2], a[3], a[4] if len(a) > 4 and a[4] else None, cmd, effort)
     elif a[0] == "combine":
         combine(a[1] if len(a) > 1 else ".alibi")

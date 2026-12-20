@@ -1,6 +1,6 @@
 {
   "name": "alibi",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "Writes a done-means checklist and asks only what is unclear before a Codex run, records every step, then builds a review page: a map of the run checked against every goal, with red flags and code locations.",
   "author": { "name": "AI Optimizer" },
   "license": "UNLICENSED",
