@@ -62,6 +62,8 @@ Then install **Alibi** from the plugin list in the Codex app (or the CLI's plugi
 
 **Reviewers:** in `$alibi-config` (or `/alibi:config`) pick a company (Claude, OpenAI or Google, or your own command), then one of its models and a strength. **Default** lets that tool pick a model your plan can use. If you type a model ID yourself, it must be the tool's exact ID (for example `gpt-6.2-sol`, not `Sol`), or the review fails and the page says why.
 
+**In the chat:** every review also prints a short text version right in the chat or terminal: the verdict, each goal with how it was checked, the flags with file and line, and the agent's decisions as a tree with box ids, so you can redo a box without opening the page (`summary.py .alibi` prints it again). In the Claude Code desktop app the full page opens in the app's Browser pane.
+
 Differences from Claude Code:
 - **Questions** come as one plain numbered message; answer them in your next message. Codex has no multiple-choice question box.
 - **Reviewers** all run as command-line tools. A Claude reviewer runs through the `claude` command if Claude Code is installed; otherwise Codex reviews instead, and the review says so. Add OpenAI, Google or custom reviewers in `$alibi-config` as before.

@@ -104,3 +104,54 @@ class TestDetachedServer(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestChatSummary(unittest.TestCase):
+    """The review as text, so it can be read in the chat or a terminal without the web page."""
+
+    def setUp(self):
+        self.p = Project()
+        self.p.start_run()  # host: codex, goal g1
+        json.dump({"verdict": "AT RISK", "top_flag": "Empty list crashes",
+                   "goals": [{"id": "g1", "text": "r() rounds to 2 places", "status": "BROKEN", "evidence": "my check: r(1.005) gave 1.0"}],
+                   "nodes": [{"id": "d1", "kind": "decision", "text": "Use round(x, 2)", "colour": "green", "links_to": ["g1"],
+                              "where": [{"file": "calc.py", "line": 2}]},
+                             {"id": "c1", "kind": "check", "text": "r(1.005) == 1.01", "colour": "red", "links_to": ["d1"]}],
+                   "flags": [{"severity": "red", "text": "Empty list crashes", "where": [{"file": "calc.py", "line": 2}]}],
+                   "panel": [{"label": "OpenAI Codex", "verdict": "AT RISK"}, {"label": "Claude Sonnet", "verdict": "OK"}]},
+                  open(os.path.join(self.p.alibi, "review.json"), "w"))
+
+    def tearDown(self):
+        self.p.close()
+
+    def summary(self, *a):
+        r = run([PY, os.path.join(SCRIPTS, "summary.py"), self.p.alibi, *a], env=self.p.env())
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout
+
+    def test_review_in_text(self):
+        out = self.summary()
+        self.assertIn("Alibi review: AT RISK", out)
+        self.assertIn("Reviewers: OpenAI Codex AT RISK · Claude Sonnet OK", out)
+        self.assertIn("✗ g1  r() rounds to 2 places  (broken: my check: r(1.005) gave 1.0)", out)
+        self.assertIn("✗ flag0  Empty list crashes  [calc.py:2]", out)
+        self.assertIn("  ✓ d1  Use round(x, 2)  [calc.py:2]", out)
+        self.assertIn("    ✗ c1  r(1.005) == 1.01", out)
+        self.assertIn("`$alibi-redo <box id> <what is wrong>`", out)  # a Codex run: Codex's command
+
+    def test_claude_run_uses_slash_command_and_plain_mode(self):
+        os.remove(os.path.join(self.p.alibi, "host"))
+        out = self.summary("--plain")
+        self.assertIn("/alibi:redo <box id>", out)
+        self.assertNotIn("**", out)
+        self.assertNotIn("```", out)
+
+    def test_before_review_shows_agent_notes(self):
+        os.remove(os.path.join(self.p.alibi, "review.json"))
+        with open(os.path.join(self.p.alibi, "map.jsonl"), "w") as f:
+            f.write(json.dumps({"id": "d1", "kind": "decision", "text": "Use round(x, 2)", "links_to": ["g1"], "step": 1}) + "\n")
+            f.write(json.dumps({"id": "c1", "kind": "check", "text": "r(1.005)", "result": "pass", "links_to": ["d1"], "step": 2}) + "\n")
+        out = self.summary()
+        self.assertIn("not reviewed yet", out)
+        self.assertIn("? d1  Use round(x, 2)", out)
+        self.assertIn("✓ c1  r(1.005)  pass", out)
