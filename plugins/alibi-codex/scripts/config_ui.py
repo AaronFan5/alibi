@@ -10,6 +10,21 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 DEFAULT = {"reviewers": [{"kind": "claude", "model": "auto"}], "rule": "any-red"}
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
+STRENGTHS = [["", "Default"], ["low", "Low"], ["medium", "Medium"], ["high", "High"], ["xhigh", "Extra high"], ["max", "Max"]]
+# Company first, then its models. Model ids are what each tool's --model flag takes; "" lets the tool pick.
+# "top" marks the ones to offer first where a question can only show a few options.
+PRESETS = {
+    "claude": {"l": "Claude (Anthropic)", "eff": STRENGTHS, "models": [
+        ["auto", "Auto: Sonnet, or Opus for big runs", 1], ["opus", "Opus", 1], ["sonnet", "Sonnet", 1], ["haiku", "Haiku", 0]]},
+    "codex": {"l": "OpenAI (Codex)", "eff": STRENGTHS, "models": [
+        ["", "Default: Codex picks", 1], ["gpt-6.2-sol", "GPT-6.2 Sol (Plus plan and up)", 1], ["gpt-6.2-astra", "GPT-6.2 Astra", 1],
+        ["gpt-6.1-terra", "GPT-6.1 Terra", 0], ["gpt-6.1-sol", "GPT-6.1 Sol", 0], ["gpt-6-astra", "GPT-6 Astra", 0],
+        ["gpt-6-luna", "GPT-6 Luna (Free and Go plans)", 0]]},
+    "gemini": {"l": "Google (Gemini)", "eff": None, "models": [
+        ["", "Default: Gemini picks", 1], ["pro", "Gemini Pro", 1], ["flash", "Gemini Flash", 1]]},
+    "custom": {"l": "Other (your own command)", "eff": None, "models": None},
+}
+RULE_NAMES = {"any-red": "Any reviewer says At Risk", "majority": "Majority vote", "all": "All must say At Risk"}
 
 def paths(project=None):
     g = os.path.join(os.path.expanduser("~"), ".alibi", "config.json")
@@ -90,13 +105,7 @@ select:focus,input:focus{outline:2px solid #ededef55;outline-offset:1px}
 </div>
 <script>
 // Company first, then that company's models. Model ids are what each tool's --model flag takes.
-const CO={
- claude:{l:'Claude (Anthropic)',models:[['auto','Auto: Sonnet, or Opus for big runs'],['opus','Opus'],['sonnet','Sonnet'],['haiku','Haiku']],
-   eff:[['','Default'],['low','Low'],['medium','Medium'],['high','High'],['xhigh','Extra high'],['max','Max']]},
- codex:{l:'OpenAI (Codex)',models:[['','Default: Codex picks'],['gpt-6.2-sol','GPT-6.2 Sol (Plus plan and up)'],['gpt-6.2-astra','GPT-6.2 Astra'],['gpt-6.1-terra','GPT-6.1 Terra'],['gpt-6.1-sol','GPT-6.1 Sol'],['gpt-6-astra','GPT-6 Astra'],['gpt-6-luna','GPT-6 Luna (Free and Go plans)']],
-   eff:[['','Default'],['low','Low'],['medium','Medium'],['high','High'],['xhigh','Extra high'],['max','Max']]},
- gemini:{l:'Google (Gemini)',models:[['','Default: Gemini picks'],['pro','Gemini Pro'],['flash','Gemini Flash']],eff:null},
- custom:{l:'Other (your own command)',models:null,eff:null}};
+const CO=__PRESETS__;
 const OTHER='__other';
 const RULES=[['any-red','Any reviewer says At Risk'],['majority','Majority vote'],['all','All must say At Risk']];
 let C=__CONFIG__;
@@ -148,7 +157,7 @@ def serve(project):
     cur.pop("_from", None)
     cur["_scope"] = "project" if project else "global"
     cur["_path"] = target.replace(os.path.expanduser("~"), "~")
-    page = PAGE.replace("__CONFIG__", json.dumps(cur).replace("</", "<\\/"))
+    page = PAGE.replace("__CONFIG__", json.dumps(cur).replace("</", "<\\/")).replace("__PRESETS__", json.dumps(PRESETS))
     done = threading.Event()
 
     class H(BaseHTTPRequestHandler):
