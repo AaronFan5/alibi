@@ -202,6 +202,7 @@ snaps = {m["id"]: m.get("snap") for m in mapitems if m["kind"] == "decision"}
 data = {
     "task": brief.get("task", ""),
     "live": live,
+    "redo_cmd": "$alibi-redo" if (open(os.path.join(D, "host")).read().strip() if os.path.exists(os.path.join(D, "host")) else "") == "codex" else "/alibi:redo",
     "verdict": rev.get("verdict"),
     "top": rev.get("top_flag"),
     "nodes": nodes,
@@ -627,7 +628,7 @@ function showNode(id){const n=byId[id];if(!n)return;cur=n;focus(id);
 function wire(){const note=$('note'),cmd=$('cmd'),cp=$('copy');
  document.querySelectorAll('[data-go]').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();showNode(a.dataset.go)}));document.querySelectorAll('[data-jump]').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();jump(a.dataset.jump)}));if(!note)return;
  const rb=$('run');if(rb)rb.addEventListener('click',async()=>{const t=note.value.trim();if(!t){$('rst').textContent='Write what is wrong first.';return}rb.disabled=true;$('rst').textContent='Starting...';try{const r=await fetch('/alibi/redo',{method:'POST',body:JSON.stringify({box:cur.id,note:t})});const j=await r.json();$('rst').textContent=j.ok?'Started. The agent is working on it.':j.msg;if(j.ok)watch();else rb.disabled=false}catch(e){$('rst').textContent='Could not reach Alibi. Use the command instead.';rb.disabled=false}});
- const upd=()=>{cmd.value='/alibi:redo '+cur.id+' '+(note.value.trim()||'(say what is wrong)')};upd();note.addEventListener('input',upd);
+ const upd=()=>{cmd.value=(D.redo_cmd||'/alibi:redo')+' '+cur.id+' '+(note.value.trim()||'(say what is wrong)')};upd();note.addEventListener('input',upd);
  cp.addEventListener('click',async()=>{upd();try{await navigator.clipboard.writeText(cmd.value);cp.textContent='Copied'}catch(e){cmd.select();cp.textContent='Press Ctrl/Cmd+C'}setTimeout(()=>cp.textContent='Copy command',1800)})}
 function showFlag(i){const f=D.flags[i];cur={id:'flag'+i,kind:'flag',links_to:[]};const st=f.steps&&f.steps.length?[Math.min(...f.steps),Math.max(...f.steps)]:null;
  const W=(f.where||[]).filter(h=>HK[h]);
