@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Render .alibi/review.html from brief.json, run.jsonl, map.jsonl, review.json and patch.diff.
 Usage: render.py <alibi_dir>. One self-contained HTML file. Works mid-run (live map) and after review."""
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import wincompat  # noqa: E402,F401  (UTF-8 on Windows)
 import html, json, os, sys
 
 D = sys.argv[1] if len(sys.argv) > 1 else ".alibi"

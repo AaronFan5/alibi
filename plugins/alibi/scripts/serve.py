@@ -8,6 +8,7 @@ Redo runs `claude -p "/alibi:redo <box> <note>"` in the project, with file edits
 and shell limited to git and python3. If the run was made in Codex (.alibi/host says "codex"),
 it runs `codex exec --full-auto` with the alibi-redo skill instead. Stops after 2 hours without requests.
 """
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import wincompat  # noqa: E402,F401  (UTF-8 on Windows)
 import json, re, os, shutil, subprocess, sys, threading, time, webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 

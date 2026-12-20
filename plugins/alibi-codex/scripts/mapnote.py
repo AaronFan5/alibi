@@ -8,6 +8,7 @@
 
 Writes .alibi/map.jsonl and refreshes .alibi/review.html so the user can watch it grow.
 Never edits project files."""
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import wincompat  # noqa: E402,F401  (UTF-8 on Windows)
 import json, os, subprocess, sys, time
 
 ROOT = os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
@@ -37,7 +38,7 @@ def step_now():
 def snapshot():
     """A commit holding the working tree right now, without touching it."""
     def git(*a):
-        r = subprocess.run(["git", *a], cwd=ROOT, capture_output=True, text=True)
+        r = subprocess.run(["git", *a], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", errors="replace")
         return r.stdout.strip() if r.returncode == 0 else ""
     sha = git("stash", "create") or git("rev-parse", "HEAD")
     untracked = [u for u in git("ls-files", "--others", "--exclude-standard").splitlines() if not u.startswith(".alibi")]

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """PostToolUse hook: append one line per tool call to .alibi/run.jsonl while an Alibi run is active.
 Never blocks the agent: any error exits 0 silently."""
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import wincompat  # noqa: E402,F401  (UTF-8 on Windows)
 import json, os, sys, time
 try:
     ev = json.load(sys.stdin)

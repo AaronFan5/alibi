@@ -5,6 +5,7 @@
   panel.py ext ALIBI_DIR NAME TOOL [MODEL] [--cmd CMD]   run a non-Claude reviewer through its CLI
   panel.py combine [ALIBI_DIR]                 merge .alibi/reviews/*.json into .alibi/review.json
 """
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import wincompat  # noqa: E402,F401  (UTF-8 on Windows)
 import json, os, re, shlex, shutil, subprocess, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from config_ui import load
@@ -83,19 +84,21 @@ def ext(d, name, tool, model=None, cmd=None):
     elif tool == "codex":
         exe = shutil.which("codex")
         if not exe: return fail(d, name, "Codex CLI not found. Install it with: npm i -g @openai/codex")
-        argv = [exe, "exec", "--sandbox", "read-only", "--skip-git-repo-check"] + (["-m", model] if model else []) + [prompt]
-        stdin = None
+        # "-" makes Codex read the prompt from stdin. As an argument it would hit Windows' 32K command-line limit.
+        argv = [exe, "exec", "--sandbox", "read-only", "--skip-git-repo-check"] + (["-m", model] if model else []) + ["-"]
+        stdin = prompt
     elif tool == "gemini":
         exe = shutil.which("gemini")
         if not exe: return fail(d, name, "Gemini CLI not found. Install it with: npm i -g @google/gemini-cli")
-        argv = [exe] + (["-m", model] if model else []) + ["-p", prompt]
-        stdin = None
+        # Gemini appends -p to what it reads on stdin, so the long prompt goes on stdin (see the Codex note above).
+        argv = [exe] + (["-m", model] if model else []) + ["-p", "Do the review described above."]
+        stdin = prompt
     else:
         if not cmd: return fail(d, name, "No command set for this reviewer. Set one in /alibi:config.")
         argv = shlex.split(cmd); stdin = prompt
         if not shutil.which(argv[0]): return fail(d, name, f"Command not found: {argv[0]}")
     try:
-        p = subprocess.run(argv, input=stdin, capture_output=True, text=True, cwd=proj, timeout=1200)
+        p = subprocess.run(argv, input=stdin, capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=proj, timeout=1200)
         out = p.stdout
     except subprocess.TimeoutExpired:
         return fail(d, name, "Timed out after 20 minutes.")

@@ -65,4 +65,6 @@ Differences from Claude Code:
 - **Reviewers** all run as command-line tools. A Claude reviewer runs through the `claude` command if Claude Code is installed; otherwise Codex reviews instead, and the review says so. Add OpenAI, Google or custom reviewers in `$alibi-config` as before.
 - **Redo** from the review page starts `codex exec --full-auto` in your project, so it can edit files without asking.
 
+**Windows:** Alibi needs Python 3. Install it from [python.org](https://www.python.org/downloads/) and tick "Add python.exe to PATH" (the `python` that ships with Windows is only a shortcut to the Microsoft Store). Every step the skills run is a single Python command, so it works in PowerShell and cmd, and the skills use `python` where `python3` doesn't exist. The step hook is set up as `python3`; if it can't start on your machine, Alibi rebuilds the steps from Codex's session log instead, as above.
+
 **For contributors:** the Claude plugin (`plugins/alibi`) is the source of truth. After changing its scripts or skills, run `python3 tools/sync_codex.py` to copy the scripts and regenerate the Codex skills, then `python3 -m unittest discover -s tests`. The tests fail if the two packages drift apart.

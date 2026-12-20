@@ -1,4 +1,5 @@
 """Open a URL in the user's browser, including from WSL (where Python can't see the Windows browser)."""
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import wincompat  # noqa: E402,F401  (UTF-8 on Windows)
 import os, shutil, subprocess, webbrowser
 
 def is_wsl():
@@ -26,12 +27,13 @@ def file_url(path):
     path = os.path.abspath(path)
     if is_wsl() and shutil.which("wslpath"):
         try:
-            win = subprocess.run(["wslpath", "-w", path], capture_output=True, text=True).stdout.strip()
+            win = subprocess.run(["wslpath", "-w", path], capture_output=True, text=True, encoding="utf-8", errors="replace").stdout.strip()
             if win:
                 return "file:///" + win.replace("\\", "/")
         except Exception:
             pass
-    return "file://" + path
+    import pathlib
+    return pathlib.Path(path).as_uri()  # file:///C:/... on Windows, file:///home/... elsewhere
 
 if __name__ == "__main__":
     import sys
