@@ -9,6 +9,7 @@ import json, os, sys, threading, webbrowser
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 DEFAULT = {"reviewers": [{"kind": "claude", "model": "auto"}], "rule": "any-red"}
+EFFORTS = ("low", "medium", "high", "xhigh", "max")
 
 def paths(project=None):
     g = os.path.join(os.path.expanduser("~"), ".alibi", "config.json")
@@ -43,7 +44,12 @@ h1{font-size:56px;font-weight:700;letter-spacing:-.045em;margin:0 0 8px;line-hei
 h2{font-size:20px;font-weight:700;letter-spacing:-.02em;margin:40px 0 6px}
 .hint{color:var(--mute);font-size:14px;margin:0 0 14px}
 .card{border:1px solid var(--hair);background:var(--paper);border-radius:14px}
-.row{display:grid;grid-template-columns:28px 1fr 1fr 36px;gap:12px;align-items:center;padding:14px 16px;border-top:1px solid var(--hair)}
+.row{display:grid;grid-template-columns:28px minmax(0,1fr) minmax(0,1.3fr) minmax(0,.9fr) 36px;gap:12px;align-items:start;padding:14px 16px;border-top:1px solid var(--hair)}
+.row>.n,.row>.x{margin-top:8px}
+.cell{display:flex;flex-direction:column;gap:6px;min-width:0}
+.lab{font:500 11px "Geist Mono",monospace;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+.sm{font-size:12.5px;color:var(--mute)}
+@media (max-width:640px){.row{grid-template-columns:22px 1fr 32px}.row>.cell{grid-column:2}.row>.x{grid-column:3;grid-row:1}}
 .row:first-child{border-top:0}
 .n{font:500 12px "Geist Mono",monospace;color:var(--mute)}
 select,input{width:100%;background:#0d0d0f;color:var(--ink);border:1px solid var(--rule);border-radius:8px;padding:9px 10px;font:14px Geist,sans-serif}
@@ -67,13 +73,14 @@ select:focus,input:focus{outline:2px solid #ededef55;outline-offset:1px}
 <h1>Settings</h1><p class="sub" id="scope"></p>
 
 <h2>Agent Model</h2>
-<p class="hint">The model doing the work is chosen in Claude Code with <code>/model</code>. Alibi can't change it, but it reviews any model's work.</p>
+<p class="hint">The model doing the work is chosen in Claude Code or Codex with <code>/model</code>. Alibi can't change it, but it reviews any model's work.</p>
 
 <h2>Reviewers</h2>
 <p class="hint">Each reviewer checks the run on its own. Reviewers from different companies make different mistakes, so a mixed panel catches more.</p>
 <div class="card" id="rows"></div>
 <button class="add" id="add">+ Add reviewer</button>
-<p class="note">Non-Claude reviewers run through their own command-line tool on your computer, using your account with them. Install it first: Codex <code>npm i -g @openai/codex</code>, Gemini <code>npm i -g @google/gemini-cli</code>. Alibi never handles API keys.</p>
+<p class="note">Pick the company, then one of its models. <b>Default</b> lets that tool choose, which always works with your plan. <b>Strength</b> is how hard the reviewer thinks: higher catches more but takes longer and uses more of your plan.</p>
+<p class="note">OpenAI and Google reviewers run through their own command-line tool on your computer, using your account with them. Install it first: Codex <code>npm i -g @openai/codex</code>, Gemini <code>npm i -g @google/gemini-cli</code>. Alibi never handles API keys. Inside Codex, Claude reviewers run through the <code>claude</code> command.</p>
 
 <h2>Combined Verdict</h2>
 <p class="hint">How the reviewers' verdicts become one.</p>
@@ -82,33 +89,55 @@ select:focus,input:focus{outline:2px solid #ededef55;outline-offset:1px}
 <div class="foot"><button class="save" id="save">Save</button><span class="status" id="st"></span><span class="cost" id="cost"></span></div>
 </div>
 <script>
-const CAT=[
- {v:'claude:auto',l:'Claude Auto (Sonnet or Opus by run size)'},
- {v:'claude:opus',l:'Claude Opus'},{v:'claude:sonnet',l:'Claude Sonnet'},{v:'claude:haiku',l:'Claude Haiku'},
- {v:'cli:codex',l:'OpenAI (Codex CLI)'},{v:'cli:gemini',l:'Google (Gemini CLI)'},{v:'cli:custom',l:'Other (custom command)'}];
+// Company first, then that company's models. Model ids are what each tool's --model flag takes.
+const CO={
+ claude:{l:'Claude (Anthropic)',models:[['auto','Auto: Sonnet, or Opus for big runs'],['opus','Opus'],['sonnet','Sonnet'],['haiku','Haiku']],
+   eff:[['','Default'],['low','Low'],['medium','Medium'],['high','High'],['xhigh','Extra high'],['max','Max']]},
+ codex:{l:'OpenAI (Codex)',models:[['','Default: Codex picks'],['gpt-6.2-sol','GPT-6.2 Sol (Plus plan and up)'],['gpt-6.2-astra','GPT-6.2 Astra'],['gpt-6.1-terra','GPT-6.1 Terra'],['gpt-6.1-sol','GPT-6.1 Sol'],['gpt-6-astra','GPT-6 Astra'],['gpt-6-luna','GPT-6 Luna (Free and Go plans)']],
+   eff:[['','Default'],['low','Low'],['medium','Medium'],['high','High'],['xhigh','Extra high'],['max','Max']]},
+ gemini:{l:'Google (Gemini)',models:[['','Default: Gemini picks'],['pro','Gemini Pro'],['flash','Gemini Flash']],eff:null},
+ custom:{l:'Other (your own command)',models:null,eff:null}};
+const OTHER='__other';
 const RULES=[['any-red','Any reviewer says At Risk'],['majority','Majority vote'],['all','All must say At Risk']];
 let C=__CONFIG__;
 const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 $('scope').textContent=C._scope==='project'?'Saved for this project only ('+C._path+').':'Saved for all your projects ('+C._path+').';
-function key(r){return r.kind+':'+(r.kind==='claude'?r.model:r.tool)}
+const co=r=>r.kind==='claude'?'claude':(r.tool||'custom');
+// Older settings typed names by hand (e.g. "Sol"): match them to a preset where we can.
+function tidy(r){const c=CO[co(r)];if(!c||!c.models||!r.model)return r;const m=r.model.trim().toLowerCase();
+ const hit=c.models.find(([v,l])=>v.toLowerCase()===m||l.toLowerCase().split(' (')[0]===m||l.toLowerCase().split(' (')[0].endsWith(' '+m));
+ if(hit)r.model=hit[0];return r}
+C.reviewers=(C.reviewers||[]).map(tidy);
+function opts(list,cur){return list.map(([v,l])=>`<option value="${esc(v)}" ${v===cur?'selected':''}>${esc(l)}</option>`).join('')}
 function draw(){
  $('rows').innerHTML=C.reviewers.map((r,i)=>{
-  const k=key(r);const sel=`<select data-i="${i}" class="pick">${CAT.map(c=>`<option value="${c.v}" ${c.v===k?'selected':''}>${c.l}</option>`).join('')}</select>`;
-  let extra='';
-  if(r.kind==='cli'&&r.tool!=='custom')extra=`<input data-i="${i}" class="mdl" placeholder="model (optional, tool default)" value="${r.model||''}">`;
-  else if(r.kind==='cli')extra=`<input data-i="${i}" class="cmd" placeholder="command, prompt on stdin, e.g. ollama run llama3" value="${r.cmd||''}">`;
-  else extra='<span class="note" style="margin:0">runs inside Claude Code</span>';
-  return `<div class="row"><span class="n">${String(i+1).padStart(2,'0')}</span>${sel}${extra}<button class="x" data-i="${i}" aria-label="Remove reviewer" ${C.reviewers.length<2?'disabled':''}>−</button></div>`}).join('');
+  const k=co(r),c=CO[k]||CO.custom;
+  const company=`<div class="cell"><span class="lab">Company</span><select data-i="${i}" class="co" aria-label="Reviewer company">${Object.entries(CO).map(([v,x])=>`<option value="${v}" ${v===k?'selected':''}>${x.l}</option>`).join('')}</select></div>`;
+  let model,eff;
+  if(c.models){
+   const preset=!r._other&&c.models.some(([v])=>v===(r.model||''));
+   const cur=preset?(r.model||''):OTHER;
+   model=`<div class="cell"><span class="lab">Model</span><select data-i="${i}" class="mdl" aria-label="Reviewer model">${opts(c.models,cur)}<option value="${OTHER}" ${cur===OTHER?'selected':''}>Another model ID…</option></select>`+
+    (cur===OTHER?`<input data-i="${i}" class="mid" placeholder="exact model ID, e.g. gpt-6.2-sol" value="${esc(r.model||'')}"><span class="sm">Must be the tool's exact ID. A wrong ID makes the review fail.</span>`:'')+`</div>`;
+  }else{
+   model=`<div class="cell"><span class="lab">Command</span><input data-i="${i}" class="cmd" placeholder="gets the prompt on stdin, e.g. ollama run llama3" value="${esc(r.cmd||'')}"></div>`;
+  }
+  eff=c.eff?`<div class="cell"><span class="lab">Strength</span><select data-i="${i}" class="eff" aria-label="Reviewer strength">${opts(c.eff,r.effort||'')}</select></div>`:`<div class="cell"><span class="lab">Strength</span><span class="sm" style="padding-top:9px">${k==='gemini'?'Set by Gemini':'—'}</span></div>`;
+  return `<div class="row"><span class="n">${String(i+1).padStart(2,'0')}</span>${company}${model}${eff}<button class="x" data-i="${i}" aria-label="Remove reviewer" ${C.reviewers.length<2?'disabled':''}>−</button></div>`}).join('');
  $('rule').innerHTML=RULES.map(([v,l])=>`<button class="opt" data-v="${v}" aria-pressed="${C.rule===v}">${l}</button>`).join('');
  const n=C.reviewers.length;$('cost').textContent=n+' reviewer'+(n>1?'s':'')+' · about '+n+'× the review cost';
- document.querySelectorAll('.pick').forEach(s=>s.onchange=e=>{const [kind,x]=e.target.value.split(':');C.reviewers[+s.dataset.i]=kind==='claude'?{kind,model:x}:{kind,tool:x};draw()});
- document.querySelectorAll('.mdl').forEach(s=>s.oninput=e=>C.reviewers[+s.dataset.i].model=e.target.value.trim());
- document.querySelectorAll('.cmd').forEach(s=>s.oninput=e=>C.reviewers[+s.dataset.i].cmd=e.target.value.trim());
+ const R=el=>C.reviewers[+el.dataset.i];
+ document.querySelectorAll('.co').forEach(s=>s.onchange=e=>{const v=e.target.value;C.reviewers[+s.dataset.i]=v==='claude'?{kind:'claude',model:'auto'}:{kind:'cli',tool:v,model:''};draw()});
+ document.querySelectorAll('.mdl').forEach(s=>s.onchange=e=>{const r=R(s);if(e.target.value===OTHER){r.model='';r._other=1}else{r.model=e.target.value;delete r._other}draw();if(e.target.value===OTHER){const m=document.querySelector(`.mid[data-i="${s.dataset.i}"]`);m&&m.focus()}});
+ document.querySelectorAll('.mid').forEach(s=>s.oninput=e=>{R(s).model=e.target.value.trim()});
+ document.querySelectorAll('.eff').forEach(s=>s.onchange=e=>{const r=R(s);if(e.target.value)r.effort=e.target.value;else delete r.effort});
+ document.querySelectorAll('.cmd').forEach(s=>s.oninput=e=>R(s).cmd=e.target.value.trim());
  document.querySelectorAll('.x').forEach(b=>b.onclick=()=>{C.reviewers.splice(+b.dataset.i,1);draw()});
  document.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{C.rule=b.dataset.v;draw()});
 }
 $('add').onclick=()=>{C.reviewers.push({kind:'claude',model:'sonnet'});draw()};
-$('save').onclick=async()=>{const out={reviewers:C.reviewers,rule:C.rule};const r=await fetch('/save',{method:'POST',body:JSON.stringify(out)});$('st').textContent=r.ok?'Saved. You can close this tab.':'Could not save.'};
+$('save').onclick=async()=>{const out={reviewers:C.reviewers.map(r=>{const o={...r};delete o._other;return o}),rule:C.rule};const r=await fetch('/save',{method:'POST',body:JSON.stringify(out)});$('st').textContent=r.ok?'Saved. You can close this tab.':'Could not save.'};
 draw();
 </script></body></html>"""
 
@@ -133,7 +162,14 @@ def serve(project):
                 self.send_response(403); self.end_headers(); return
             try:
                 d = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
-                revs = [r for r in d.get("reviewers", []) if isinstance(r, dict) and r.get("kind") in ("claude", "cli")][:8]
+                revs = []
+                for r in d.get("reviewers", [])[:8]:
+                    if not isinstance(r, dict) or r.get("kind") not in ("claude", "cli"):
+                        continue
+                    r = {k: str(v).strip() for k, v in r.items() if k in ("kind", "tool", "model", "cmd", "effort") and v not in (None, "")}
+                    if r.get("effort") not in EFFORTS:
+                        r.pop("effort", None)
+                    revs.append(r)
                 rule = d.get("rule") if d.get("rule") in ("any-red", "majority", "all") else "any-red"
                 os.makedirs(os.path.dirname(target), exist_ok=True)
                 json.dump({"reviewers": revs or DEFAULT["reviewers"], "rule": rule}, open(target, "w"), indent=2)

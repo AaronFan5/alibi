@@ -7,6 +7,8 @@
   run.py diff   [ALIBI_DIR]                  save the change set to patch.diff and status.txt
   run.py panel  [ALIBI_DIR] [--deep|--lite] [--host codex]
                                              run every reviewer from the settings at once, then combine
+  run.py serve  [ALIBI_DIR]                  start the review page server on its own, print its link, return
+                                             (it keeps running after the agent's command ends)
 """
 import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import wincompat  # noqa: E402,F401  (UTF-8 on Windows)
 import json, os, shutil, subprocess, sys, threading, time
@@ -110,7 +112,7 @@ def panel(d, force, host):
             print(f"{r['name']}: note: {r['note']}")
         todo.append(r)
     print(f"Running {len(todo)} reviewer(s) at once. Each can take several minutes.", flush=True)
-    threads = [threading.Thread(target=P.ext, args=(d, r["name"], r.get("tool") or "custom", r.get("model") or None, r.get("cmd")))
+    threads = [threading.Thread(target=P.ext, args=(d, r["name"], r.get("tool") or "custom", r.get("model") or None, r.get("cmd"), r.get("effort") or None))
                for r in todo]
     for t in threads:
         t.start()
@@ -124,8 +126,41 @@ def panel(d, force, host):
         pass
 
 
+def serve(d):
+    """Start serve.py detached from this process, so an agent that cleans up its commands' children
+    (Codex does) doesn't take the review page down with it."""
+    url_file = os.path.join(d, "serve.url")
+    try:
+        os.remove(url_file)
+    except FileNotFoundError:
+        pass
+    log = open(os.path.join(d, "serve.log"), "w")
+    argv = [sys.executable, os.path.join(HERE, "serve.py"), d]
+    kw = dict(stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, cwd=os.path.dirname(os.path.abspath(d)))
+    if os.name == "nt":
+        flags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
+        try:
+            # Also leave the agent's job object, if it lets us, so closing the job doesn't kill the server.
+            subprocess.Popen(argv, creationflags=flags | 0x01000000, **kw)  # CREATE_BREAKAWAY_FROM_JOB
+        except OSError:
+            subprocess.Popen(argv, creationflags=flags, **kw)
+    else:
+        subprocess.Popen(argv, start_new_session=True, **kw)
+    for _ in range(100):
+        if os.path.exists(url_file):
+            url = open(url_file).read().strip()
+            if url:
+                print("Alibi review: " + url)
+                print("If the link stops working, open the file instead: " + os.path.abspath(os.path.join(d, "review.html")))
+                return 0
+        time.sleep(0.1)
+    print("The review server did not start (see .alibi/serve.log). Open the file instead: "
+          + os.path.abspath(os.path.join(d, "review.html")))
+    return 1
+
+
 def main(a):
-    if not a or a[0] not in ("begin", "resume", "stop", "diff", "panel"):
+    if not a or a[0] not in ("begin", "resume", "stop", "diff", "panel", "serve"):
         print(__doc__)
         return 1
     host = "claude"
@@ -137,7 +172,8 @@ def main(a):
     pos = [x for x in a[1:] if not x.startswith("--")]
     d = pos[0] if pos else ".alibi"
     {"begin": lambda: begin(d, host), "resume": lambda: resume(d), "stop": lambda: stop(d),
-     "diff": lambda: diff(d), "panel": lambda: panel(d, force, host if "--host" in sys.argv else None)}[a[0]]()
+     "diff": lambda: diff(d), "panel": lambda: panel(d, force, host if "--host" in sys.argv else None),
+     "serve": lambda: serve(d)}[a[0]]()
     return 0
 
 
