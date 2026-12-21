@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Copy the shared scripts from the Claude Code plugin into the Codex plugin.
 
-  python3 tools/sync_codex.py           copy plugins/alibi/{scripts,agents/reviewer.md} -> plugins/alibi-codex,
-                                        and regenerate the Codex skills from the Claude skills
+  python3 tools/sync_codex.py           copy plugins/alibi/{scripts,agents/reviewer.md} and README.md -> plugins/alibi-codex,
+                                        regenerate the Codex skills from the Claude skills, and copy the version
   python3 tools/sync_codex.py --check   exit 1 if the copies differ (used by the tests)
 
 The two plugins are installed separately, so each needs its own copy. Edit the files under
@@ -18,6 +18,24 @@ DST = os.path.join(ROOT, "plugins", "alibi-codex")
 PAIRS = [(os.path.join("scripts", f), os.path.join("scripts", f))
          for f in sorted(os.listdir(os.path.join(SRC, "scripts"))) if f.endswith(".py")]
 PAIRS.append((os.path.join("agents", "reviewer.md"), os.path.join("agents", "reviewer.md")))
+PAIRS.append((os.path.join("..", "..", "README.md"), "README.md"))  # the repo README, shown on the Codex plugin page
+
+
+def sync_version(check):
+    """The Codex plugin carries the same version as the Claude plugin."""
+    import json, re
+    src = json.load(open(os.path.join(SRC, ".claude-plugin", "plugin.json")))["version"]
+    f = os.path.join(DST, ".codex-plugin", "plugin.json")
+    text = open(f).read()
+    cur = json.loads(text)["version"]
+    if cur == src:
+        return True
+    if check:
+        print(f"  version differs: Codex plugin {cur}, Claude plugin {src}")
+        return False
+    open(f, "w").write(re.sub(r'"version":\s*"[^"]*"', f'"version": "{src}"', text, count=1))
+    print("set Codex plugin version to", src)
+    return True
 
 
 def main():
@@ -46,7 +64,8 @@ def main():
             print("wrote", os.path.join("skills", n, "SKILL.md"))
     extra = [f for f in os.listdir(os.path.join(DST, "scripts"))
              if f.endswith(".py") and not os.path.exists(os.path.join(SRC, "scripts", f))] if os.path.isdir(os.path.join(DST, "scripts")) else []
-    if check and (bad or extra):
+    version_ok = sync_version(check)
+    if check and (bad or extra or not version_ok):
         print("Codex plugin is out of sync. Run: python3 tools/sync_codex.py")
         for f in bad: print("  differs or missing:", f)
         for f in extra: print("  only in Codex plugin:", f)
