@@ -53,9 +53,9 @@ new3 = '''3. Run the reviewer panel from the user's settings (`$alibi-config`). 
 '''
 b = b.replace(old3, new3)
 i = b.index('6. Open the page'); j = b.index('7. Show the review in the chat')
-b = b[:i] + '''6. Open the page (skip if the user said not to, or the session is headless or remote):
-   `python3 "<PLUGIN>/scripts/run.py" serve .alibi`
-   It starts a small server on its own (so it keeps running after this command ends), opens the browser, and prints a `http://127.0.0.1:...` link: show that link to the user so they can open it if no browser appears. On that page the Redo button on each box can start Codex directly. The server stops by itself after 2 hours without use. If it could not start, it prints the path of `.alibi/review.html`: give the user that path instead (opened as a file, Redo gives a command to paste; in Codex, type `$alibi-redo` followed by the box id and note instead of the `/alibi:redo` it shows).
+b = b[:i] + '''6. Open the saved page (skip if the user said not to, or the session is headless or remote):
+   `python3 "<PLUGIN>/scripts/openurl.py" .alibi/review.html`
+   Then give the user the page as a link to the file's full path (for example `[Alibi review](C:/Users/me/project/.alibi/review.html)`), not a `http://127.0.0.1` link. Don't start Alibi's local server here: Codex stops programs a command leaves running, so its link would stop working. On the saved page, each box's Redo gives a `$alibi-redo <box> <note>` command for the user to paste into this chat. A copy of every run is also kept under `.alibi/runs/`.
 ''' + b[j:]
 b = b.replace('(then Redo gives a command to paste)', '(then Redo gives a command to paste; in Codex, type `$alibi-redo` followed by the box id and note instead of the `/alibi:redo` it shows)')
 b = b.replace("offer `/alibi:review --deep` for a second opinion, or `/alibi:config` to add a reviewer from another company.", "offer `$alibi-review --deep` for a second opinion, or `$alibi-config` to add a reviewer from another company.")
