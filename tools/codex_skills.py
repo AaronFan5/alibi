@@ -71,7 +71,7 @@ out['alibi-redo'] = head('alibi-redo', 'Send part of an Alibi run back to the ag
 b = open(os.path.join(PLUGINS, 'alibi/skills/config/SKILL.md')).read().split('---', 2)[2]
 b = b.replace('# Alibi settings\n', '# Alibi settings (Codex)\n' + P.format(name='alibi-config'))
 b = b.replace("- The model that does the work is set with Claude Code's own `/model`; Alibi cannot change it. Say so if the user asks.", "- The model that does the work is set with Codex's own `/model`; Alibi cannot change it. Say so if the user asks.\n- Inside Codex, Claude reviewers run through the `claude` command if it is installed; otherwise Codex reviews instead. Mention this if the user picks a Claude reviewer.")
-out['alibi-config'] = head('alibi-config', 'Open the Alibi settings page to choose reviewers (Claude via the claude CLI, OpenAI via Codex CLI, Google via Gemini CLI, or a custom command) and how their verdicts combine. Use when the user types $alibi-config or asks to change Alibi reviewers.') + common(b, 'alibi-config')
+out['alibi-config'] = head('alibi-config', 'Open the Alibi settings page to choose reviewers (Claude via the claude CLI, OpenAI via Codex CLI, Google via Antigravity CLI, or a custom command) and how their verdicts combine. Use when the user types $alibi-config or asks to change Alibi reviewers.') + common(b, 'alibi-config')
 # runs
 b = open(os.path.join(PLUGINS, 'alibi/skills/runs/SKILL.md')).read().split('---', 2)[2]
 b = b.replace('# Past Alibi runs\n', '# Past Alibi runs (Codex)\n' + P.format(name='alibi-runs'))

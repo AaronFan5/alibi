@@ -20,8 +20,8 @@ PRESETS = {
         ["", "Default: Codex picks", 1], ["gpt-6.2-sol", "GPT-6.2 Sol (Plus plan and up)", 1], ["gpt-6.2-astra", "GPT-6.2 Astra", 1],
         ["gpt-6.1-terra", "GPT-6.1 Terra", 0], ["gpt-6.1-sol", "GPT-6.1 Sol", 0], ["gpt-6-astra", "GPT-6 Astra", 0],
         ["gpt-6-luna", "GPT-6 Luna (Free and Go plans)", 0]]},
-    "gemini": {"l": "Google (Gemini)", "eff": None, "models": [
-        ["", "Default: Gemini picks", 1], ["pro", "Gemini Pro", 1], ["flash", "Gemini Flash", 1]]},
+    "gemini": {"l": "Google (Antigravity)", "eff": EFFORTS, "models": [
+        ["", "Default: Antigravity picks", 1]]},
     "custom": {"l": "Other (your own command)", "eff": None, "models": None},
 }
 RULE_NAMES = {"any-red": "Any reviewer says At Risk", "majority": "Majority vote", "all": "All must say At Risk"}
@@ -95,7 +95,7 @@ select:focus,input:focus{outline:2px solid #ededef55;outline-offset:1px}
 <div class="card" id="rows"></div>
 <button class="add" id="add">+ Add reviewer</button>
 <p class="note">Pick the company, then one of its models. <b>Default</b> lets that tool choose, which always works with your plan. <b>Strength</b> is how hard the reviewer thinks: higher catches more but takes longer and uses more of your plan.</p>
-<p class="note">OpenAI and Google reviewers run through their own command-line tool on your computer, using your account with them. Install it first: Codex <code>npm i -g @openai/codex</code>, Gemini <code>npm i -g @google/gemini-cli</code>. Alibi never handles API keys. Inside Codex, Claude reviewers run through the <code>claude</code> command.</p>
+<p class="note">OpenAI and Google reviewers run through their own command-line tool on your computer, using your account with them. Install it first: Codex <code>npm i -g @openai/codex</code>, Google <a href="https://antigravity.google/docs/cli" target="_blank">Antigravity CLI</a> (<code>agy</code>, sign in once by running <code>agy</code>). Alibi never handles API keys. Inside Codex, Claude reviewers run through the <code>claude</code> command.</p>
 
 <h2>Combined Verdict</h2>
 <p class="hint">How the reviewers' verdicts become one.</p>
