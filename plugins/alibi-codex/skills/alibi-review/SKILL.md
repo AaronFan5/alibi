@@ -1,0 +1,27 @@
+---
+name: alibi-review
+description: Build the Alibi review page for the current Codex run: a map of what the agent did, checked by the reviewer panel against the goals and answers, with red flags. Use after an alibi-start run finishes, or when the user types $alibi-review [--deep|--lite].
+---
+
+
+# Alibi review (Codex)
+
+**Where Alibi's scripts are:** this file is `<PLUGIN>/skills/alibi-review/SKILL.md`. Below, `<PLUGIN>` means that plugin folder: write its absolute path into every command (each shell command runs on its own, so don't rely on a variable set in an earlier one). Run every command from the project root.
+
+**Python:** the commands below start with `python3`. Where that command does not exist (usual on Windows), use `python` instead, or `py -3`: check once with `--version` and use the one that works for every command. If none works, tell the user Alibi needs Python 3 (on Windows, install it from python.org and tick "Add python.exe to PATH") and stop. Every step is a single Python command, so it works the same in PowerShell, cmd, bash or zsh.
+
+1. Stop recording, and fill in the steps from Codex's own session log if the step hook did not record them:
+   `python3 "<PLUGIN>/scripts/run.py" stop .alibi`
+2. Save the change set (tracked changes go in `.alibi/patch.diff`; new untracked files are listed in `.alibi/status.txt`):
+   `python3 "<PLUGIN>/scripts/run.py" diff .alibi`
+3. Run the reviewer panel from the user's settings (`$alibi-config`). One command starts every reviewer at once, waits for all of them, and merges their verdicts into `.alibi/review.json`:
+   `python3 "<PLUGIN>/scripts/run.py" panel .alibi --host codex` (add `--deep` or `--lite` if the user said so).
+   It can take several minutes: give it a long timeout (20 minutes) and don't stop it early. Inside Codex every reviewer runs through a command-line tool: Claude reviewers through the `claude` CLI if it is installed, otherwise Codex reviews instead (the output says so in a `note:` line; mention it at the end). If a reviewer reports ERROR (for example its CLI is not installed), the others still count; mention it at the end. Reviewers must not edit project files.
+4. Render the page: `python3 "<PLUGIN>/scripts/render.py" .alibi`
+   This writes `.alibi/review.html`.
+5. Keep the run: `python3 "<PLUGIN>/scripts/runs.py" save .alibi`
+   This archives it under `.alibi/runs/` and updates the past-runs pages (`.alibi/runs/index.html` for this project, `~/.alibi/index.html` for every project).
+6. Open the saved page (skip if the user said not to, or the session is headless or remote):
+   `python3 "<PLUGIN>/scripts/openurl.py" .alibi/review.html`
+   Then give the user the page as a link to the file's full path (for example `[Alibi review](C:/Users/me/project/.alibi/review.html)`), not a `http://127.0.0.1` link. Don't start Alibi's local server here: Codex stops programs a command leaves running, so its link would stop working. On the saved page, each box's Redo gives a `$alibi-redo <box> <note>` command for the user to paste into this chat. A copy of every run is also kept under `.alibi/runs/`.
+7. Show the review in the chat too (in the Codex app and the terminal alike), so the user doesn't need the page: run `python3 "<PLUGIN>/scripts/summary.py" .alibi` and put its output in your reply exactly as printed (it is markdown: the verdict, each goal with how it was checked, the flags with file and line, and the decision tree with box ids). Below it, in at most two lines: where the reviewers disagree, if there was more than one, and any reviewer that could not run. If the verdict is AT RISK and the only reviewer was Sonnet, offer `$alibi-review --deep` for a second opinion, or `$alibi-config` to add a reviewer from another company.

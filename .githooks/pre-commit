@@ -1,0 +1,9 @@
+#!/bin/sh
+# Keep the Codex plugin in step with the Claude plugin on every commit.
+# plugins/alibi is the one place to edit; this copies its scripts, README and version into
+# plugins/alibi-codex and rebuilds the Codex skills, then adds them to the commit.
+# Turn it on once per clone with:  git config core.hooksPath .githooks
+PY=python3
+command -v python3 >/dev/null 2>&1 && python3 -c "" 2>/dev/null || PY=python
+$PY tools/sync_codex.py >/dev/null || { echo "pre-commit: tools/sync_codex.py failed" >&2; exit 1; }
+git add plugins/alibi-codex

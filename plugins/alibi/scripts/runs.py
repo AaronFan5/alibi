@@ -7,6 +7,7 @@
   runs.py gate [ALIBI_DIR]   exit 1 if the latest run is AT RISK (for a pre-push hook or CI)
 
 Everything stays on this machine."""
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import wincompat  # noqa: E402,F401  (UTF-8 on Windows)
 import re
 import html, json, os, shutil, sys, time
 
