@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Alibi reviewer panel.
 
-  panel.py plan [ALIBI_DIR]                    list the reviewers to run (one JSON per line)
-  panel.py ext ALIBI_DIR NAME TOOL [MODEL] [--cmd CMD]   run a non-Claude reviewer through its CLI
+  panel.py plan [ALIBI_DIR] [--host codex]     list the reviewers to run (one JSON per line)
+  panel.py ext ALIBI_DIR NAME TOOL [MODEL] [--cmd CMD] [--effort LEVEL]   run a reviewer through its CLI
   panel.py combine [ALIBI_DIR]                 merge .alibi/reviews/*.json into .alibi/review.json
 """
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import wincompat  # noqa: E402,F401  (UTF-8 on Windows)
 import json, os, re, shlex, shutil, subprocess, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from config_ui import load
@@ -22,7 +23,13 @@ def auto_model(d):
     except Exception: goals = 0
     return "opus" if lines > 150 or goals > 4 else "sonnet"
 
-def plan(d, force=None):
+def host_of(d, host=None):
+    """Which agent made the run: "claude" (Claude Code, the default) or "codex"."""
+    if host: return host
+    try: return open(os.path.join(d, "host")).read().strip() or "claude"
+    except Exception: return "claude"
+
+def plan(d, force=None, host=None):
     cfg = load(project_of(d))
     revs = cfg.get("reviewers") or [{"kind": "claude", "model": "auto"}]
     out, seen = [], {}
@@ -34,6 +41,15 @@ def plan(d, force=None):
             r["model"] = m
             base = m
             r["agent"] = "alibi:reviewer" if m == "opus" else "alibi:reviewer-lite"
+            if host_of(d, host) == "codex":
+                # No Claude subagents inside Codex: use the claude CLI if it is installed, else Codex itself.
+                # The name stays the same so combine() finds the file.
+                r.pop("agent", None)
+                r["kind"] = "cli"
+                if shutil.which("claude"):
+                    r["tool"] = "claude"
+                else:
+                    r["tool"] = "codex"; r["model"] = ""; r["note"] = "claude CLI not found; Codex reviews instead"
         else:
             base = r.get("tool", "custom")
         seen[base] = seen.get(base, 0) + 1
@@ -48,7 +64,7 @@ def reviewer_instructions():
 def cut(s, n):
     return s if len(s) <= n else s[:n] + f"\n...[cut {len(s)-n} chars]"
 
-def ext(d, name, tool, model=None, cmd=None):
+def ext(d, name, tool, model=None, cmd=None, effort=None):
     d = os.path.abspath(d); proj = project_of(d)
     read = lambda f: open(os.path.join(d, f)).read() if os.path.exists(os.path.join(d, f)) else ""
     prompt = ("You are one reviewer on a panel. Follow these instructions, but DO NOT write any files and DO NOT edit the project. "
@@ -59,33 +75,54 @@ def ext(d, name, tool, model=None, cmd=None):
               "\n\n=== status.txt ===\n" + cut(read("status.txt"), 4000) +
               "\n\n=== run.jsonl (steps, numbered from 1) ===\n" + cut(read("run.jsonl"), 40000) +
               f"\n\nThe project code is in {proj}. If you can read files, use it to check claims; if not, judge from the above.")
-    if tool == "codex":
+    if tool == "claude":
+        exe = shutil.which("claude")
+        if not exe: return fail(d, name, "Claude Code (the claude command) not found.")
+        # The prompt goes on stdin: it can be bigger than one command-line argument may be.
+        argv = [exe, "-p", "--allowedTools", "Read,Grep,Glob"] + (["--model", model] if model else []) + (["--effort", effort] if effort else [])
+        stdin = prompt
+    elif tool == "codex":
         exe = shutil.which("codex")
         if not exe: return fail(d, name, "Codex CLI not found. Install it with: npm i -g @openai/codex")
-        argv = [exe, "exec", "--sandbox", "read-only", "--skip-git-repo-check"] + (["-m", model] if model else []) + [prompt]
-        stdin = None
+        # "-" makes Codex read the prompt from stdin. As an argument it would hit Windows' 32K command-line limit.
+        argv = ([exe, "exec", "--sandbox", "read-only", "--skip-git-repo-check", "-C", proj] + (["-m", model] if model else [])
+                + (["-c", f'model_reasoning_effort="{effort}"'] if effort else []) + ["-"])
+        stdin = prompt
     elif tool == "gemini":
         exe = shutil.which("gemini")
         if not exe: return fail(d, name, "Gemini CLI not found. Install it with: npm i -g @google/gemini-cli")
-        argv = [exe] + (["-m", model] if model else []) + ["-p", prompt]
-        stdin = None
+        # Gemini appends -p to what it reads on stdin, so the long prompt goes on stdin (see the Codex note above).
+        argv = [exe] + (["-m", model] if model else []) + ["-p", "Do the review described above."]
+        stdin = prompt
     else:
         if not cmd: return fail(d, name, "No command set for this reviewer. Set one in /alibi:config.")
         argv = shlex.split(cmd); stdin = prompt
         if not shutil.which(argv[0]): return fail(d, name, f"Command not found: {argv[0]}")
     try:
-        p = subprocess.run(argv, input=stdin, capture_output=True, text=True, cwd=proj, timeout=1200)
+        p = subprocess.run(argv, input=stdin, capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=proj, timeout=1200)
         out = p.stdout
+        err = (p.stderr or "").strip()
     except subprocess.TimeoutExpired:
         return fail(d, name, "Timed out after 20 minutes.")
+    except OSError as e:
+        return fail(d, name, f"Could not start {argv[0]}: {e}")
     j = extract_json(out)
-    if not j: return fail(d, name, "No review JSON in the output. Last output: " + out[-400:].strip())
-    j["reviewer"] = name; j["model_label"] = label(tool, model, cmd)
+    if not j:
+        why = (err or out).strip()[-500:]
+        if p.returncode != 0:
+            return fail(d, name, f"The {label(tool, model, cmd)} reviewer stopped with an error (exit {p.returncode}): {why}"
+                                 " Check the model and strength in $alibi-config / /alibi:config.")
+        return fail(d, name, "No review JSON in the output. Last output: " + why)
+    j["reviewer"] = name; j["model_label"] = label(tool, model, cmd) + (f", {effort} effort" if effort else "")
     save(d, name, j)
     print(f"{name}: {j.get('verdict')}")
 
+NAMES = {"gpt-6.2-sol": "GPT-6.2 Sol", "gpt-6.2-astra": "GPT-6.2 Astra", "gpt-6.1-terra": "GPT-6.1 Terra",
+         "gpt-6.1-sol": "GPT-6.1 Sol", "gpt-6-astra": "GPT-6 Astra", "gpt-6-luna": "GPT-6 Luna", "pro": "Pro", "flash": "Flash"}
+
 def label(tool, model, cmd):
-    return {"codex": "OpenAI Codex", "gemini": "Google Gemini"}.get(tool, cmd or "custom") + (f" ({model})" if model else "")
+    if tool == "claude": return "Claude " + (model or "").capitalize()
+    return {"codex": "OpenAI Codex", "gemini": "Google Gemini"}.get(tool, cmd or "custom") + (f" ({NAMES.get(model, model)})" if model else "")
 
 def extract_json(s):
     s = re.sub(r"```(?:json)?", "", s)
@@ -127,7 +164,7 @@ def combine(d, rule=None):
         f = os.path.join(rd, r["name"] + ".json")
         if os.path.exists(f):
             j = json.load(open(f)); j["_name"] = r["name"]
-            j["_label"] = j.get("model_label") or ("Claude " + r.get("model", "").capitalize() if r["kind"] == "claude" else r["name"])
+            j["_label"] = j.get("model_label") or ("Claude " + r.get("model", "").capitalize() if r.get("tool", "claude") == "claude" else r["name"])
             revs.append(j)
     if not revs:
         print("no reviews found"); return
@@ -153,9 +190,14 @@ def combine(d, rule=None):
     flags.sort(key=lambda f: (f.get("severity") != "red", -len(f["by"])))
     out["flags"] = flags
     out["verdict"] = verdict
-    if risk and verdict == "AT RISK" and not out.get("top_flag"):
+    if not ok:
+        # No reviewer could run, so nothing vouches for this run: show it as at risk and say why.
+        errs = "; ".join(f"{r['_label']}: {r.get('error') or 'no verdict'}" for r in revs)
+        out["top_flag"] = "No reviewer could check this run, so it is unchecked. " + errs
+        out.setdefault("goals", [])
+    elif risk and verdict == "AT RISK" and not out.get("top_flag"):
         out["top_flag"] = (risk[0].get("top_flag") or "")
-    if verdict == "AT RISK" and norm_v(base.get("verdict")) != "AT RISK":
+    if ok and verdict == "AT RISK" and norm_v(base.get("verdict")) != "AT RISK":
         out["top_flag"] = risk[0].get("top_flag") or (flags[0]["text"] if flags else "")
     out["panel"] = [{"name": r["_name"], "label": r["_label"], "verdict": norm_v(r.get("verdict")),
                      "top": r.get("error") or r.get("top_flag") or "",
@@ -177,14 +219,20 @@ if __name__ == "__main__":
     if not a: print(__doc__); sys.exit(1)
     if a[0] == "plan":
         force = "opus" if "--deep" in a else ("sonnet" if "--lite" in a else None)
+        host = None
+        if "--host" in a:
+            i = a.index("--host"); host = a[i + 1]; a = a[:i] + a[i + 2:]
         a = [x for x in a if not x.startswith("--")]
-        revs, rule = plan(a[1] if len(a) > 1 else ".alibi", force)
+        revs, rule = plan(a[1] if len(a) > 1 else ".alibi", force, host)
         for r in revs: print(json.dumps(r))
         print(json.dumps({"rule": rule}))
     elif a[0] == "ext":
         cmd = None
         if "--cmd" in a:
             i = a.index("--cmd"); cmd = a[i + 1]; a = a[:i] + a[i + 2:]
-        ext(a[1], a[2], a[3], a[4] if len(a) > 4 and a[4] else None, cmd)
+        effort = None
+        if "--effort" in a:
+            i = a.index("--effort"); effort = a[i + 1] or None; a = a[:i] + a[i + 2:]
+        ext(a[1], a[2], a[3], a[4] if len(a) > 4 and a[4] else None, cmd, effort)
     elif a[0] == "combine":
         combine(a[1] if len(a) > 1 else ".alibi")

@@ -1,7 +1,7 @@
 {
   "name": "alibi",
   "displayName": "Alibi",
-  "version": "0.1.2",
+  "version": "0.1.6",
   "description": "Writes a done-means checklist and asks only what is unclear before an agent run, records every step, then builds a review page: a map of the run checked against every goal, with red flags and code locations.",
   "author": {
     "name": "AI Optimizer"

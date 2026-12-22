@@ -1,0 +1,181 @@
+#!/usr/bin/env python3
+"""Alibi's run bookkeeping, in Python so it works the same in any shell (bash, zsh, PowerShell, cmd).
+
+  run.py begin  [ALIBI_DIR] [--host codex]   start a fresh run: clear the last run's files, start recording
+  run.py resume [ALIBI_DIR]                  start recording again (for a redo), keeping the run's files
+  run.py stop   [ALIBI_DIR]                  stop recording; for a Codex run, fill in steps from Codex's log
+  run.py diff   [ALIBI_DIR]                  save the change set to patch.diff and status.txt
+  run.py panel  [ALIBI_DIR] [--deep|--lite] [--host codex]
+                                             run every reviewer from the settings at once, then combine
+  run.py serve  [ALIBI_DIR]                  start the review page server on its own, print its link, return
+                                             (it keeps running after the agent's command ends)
+"""
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import wincompat  # noqa: E402,F401  (UTF-8 on Windows)
+import json, os, shutil, subprocess, sys, threading, time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+RUN_FILES = ["run.jsonl", "review.json", "map.jsonl", "patch.diff", "status.txt", "brief.json", "review.html",
+             "host", "started_at", "hook_seen", "codex_log_upto"]
+
+
+def touch(p):
+    open(p, "a").close()
+    os.utime(p, None)
+
+
+def write(p, text):
+    with open(p, "w") as f:
+        f.write(text)
+
+
+def git(proj, *a):
+    try:
+        r = subprocess.run(["git", *a], cwd=proj, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        return r.returncode, r.stdout
+    except FileNotFoundError:
+        return 127, ""
+
+
+def exclude(proj):
+    """Keep .alibi/ out of git status, without touching the user's .gitignore."""
+    code, out = git(proj, "rev-parse", "--git-path", "info/exclude")
+    if code != 0 or not out.strip():
+        return
+    p = os.path.join(proj, out.strip())
+    try:
+        cur = open(p).read() if os.path.exists(p) else ""
+        if ".alibi/" not in cur.split():
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            with open(p, "a") as f:
+                f.write(("" if cur.endswith("\n") or not cur else "\n") + ".alibi/\n")
+    except OSError:
+        pass
+
+
+def begin(d, host):
+    os.makedirs(d, exist_ok=True)
+    shutil.rmtree(os.path.join(d, "reviews"), ignore_errors=True)
+    for f in RUN_FILES:
+        try:
+            os.remove(os.path.join(d, f))
+        except FileNotFoundError:
+            pass
+    touch(os.path.join(d, "active"))
+    if host != "claude":
+        write(os.path.join(d, "host"), host + "\n")
+    write(os.path.join(d, "started_at"), str(int(time.time())) + "\n")
+    exclude(os.path.dirname(os.path.abspath(d)))
+    print(f"Alibi run started in {d} (recording steps).")
+
+
+def resume(d):
+    os.makedirs(d, exist_ok=True)
+    touch(os.path.join(d, "active"))
+    write(os.path.join(d, "started_at"), str(int(time.time())) + "\n")
+    print("Recording again.")
+
+
+def stop(d):
+    try:
+        os.remove(os.path.join(d, "active"))
+    except FileNotFoundError:
+        pass
+    host = (open(os.path.join(d, "host")).read().strip() if os.path.exists(os.path.join(d, "host")) else "claude")
+    if host == "codex":
+        subprocess.run([sys.executable, os.path.join(HERE, "codex_log.py"), d])
+    print("Recording stopped.")
+
+
+def diff(d):
+    proj = os.path.dirname(os.path.abspath(d))
+    _, patch = git(proj, "diff", "HEAD", "--", ".", ":(exclude).alibi")
+    _, status = git(proj, "status", "--short", "--", ".", ":(exclude).alibi")
+    write(os.path.join(d, "patch.diff"), patch)
+    write(os.path.join(d, "status.txt"), status)
+    files = len([l for l in patch.splitlines() if l.startswith("diff --git")])
+    new = len([l for l in status.splitlines() if l.startswith("??")])
+    print(f"Saved the change set: {files} changed file(s), {new} new untracked file(s) listed in status.txt.")
+
+
+def panel(d, force, host):
+    import panel as P
+    revs, rule = P.plan(d, force, host)
+    shutil.rmtree(os.path.join(d, "reviews"), ignore_errors=True)
+    os.makedirs(os.path.join(d, "reviews"), exist_ok=True)
+    todo = []
+    for r in revs:
+        if r.get("agent"):
+            # A Claude Code subagent: the Claude skill runs these itself, a script can't.
+            print(f"{r['name']}: skipped here (runs as a Claude Code subagent)")
+            continue
+        if r.get("note"):
+            print(f"{r['name']}: note: {r['note']}")
+        todo.append(r)
+    print(f"Running {len(todo)} reviewer(s) at once. Each can take several minutes.", flush=True)
+    threads = [threading.Thread(target=P.ext, args=(d, r["name"], r.get("tool") or "custom", r.get("model") or None, r.get("cmd"), r.get("effort") or None))
+               for r in todo]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    P.combine(d)
+    try:
+        j = json.load(open(os.path.join(d, "review.json")))
+        print("Combined verdict:", j.get("verdict"))
+    except Exception:
+        pass
+
+
+def serve(d):
+    """Start serve.py detached from this process, so an agent that cleans up its commands' children
+    (Codex does) doesn't take the review page down with it."""
+    url_file = os.path.join(d, "serve.url")
+    try:
+        os.remove(url_file)
+    except FileNotFoundError:
+        pass
+    log = open(os.path.join(d, "serve.log"), "w")
+    argv = [sys.executable, os.path.join(HERE, "serve.py"), d]
+    kw = dict(stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, cwd=os.path.dirname(os.path.abspath(d)))
+    if os.name == "nt":
+        flags = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP
+        try:
+            # Also leave the agent's job object, if it lets us, so closing the job doesn't kill the server.
+            subprocess.Popen(argv, creationflags=flags | 0x01000000, **kw)  # CREATE_BREAKAWAY_FROM_JOB
+        except OSError:
+            subprocess.Popen(argv, creationflags=flags, **kw)
+    else:
+        subprocess.Popen(argv, start_new_session=True, **kw)
+    for _ in range(100):
+        if os.path.exists(url_file):
+            url = open(url_file).read().strip()
+            if url:
+                print("Alibi review: " + url)
+                print("If the link stops working, open the file instead: " + os.path.abspath(os.path.join(d, "review.html")))
+                return 0
+        time.sleep(0.1)
+    print("The review server did not start (see .alibi/serve.log). Open the file instead: "
+          + os.path.abspath(os.path.join(d, "review.html")))
+    return 1
+
+
+def main(a):
+    if not a or a[0] not in ("begin", "resume", "stop", "diff", "panel", "serve"):
+        print(__doc__)
+        return 1
+    host = "claude"
+    if "--host" in a:
+        i = a.index("--host")
+        host = a[i + 1] if i + 1 < len(a) else "claude"
+        a = a[:i] + a[i + 2:]
+    force = "opus" if "--deep" in a else ("sonnet" if "--lite" in a else None)
+    pos = [x for x in a[1:] if not x.startswith("--")]
+    d = pos[0] if pos else ".alibi"
+    {"begin": lambda: begin(d, host), "resume": lambda: resume(d), "stop": lambda: stop(d),
+     "diff": lambda: diff(d), "panel": lambda: panel(d, force, host if "--host" in sys.argv else None),
+     "serve": lambda: serve(d)}[a[0]]()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

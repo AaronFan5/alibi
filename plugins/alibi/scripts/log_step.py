@@ -1,11 +1,19 @@
 #!/usr/bin/env python3
 """PostToolUse hook: append one line per tool call to .alibi/run.jsonl while an Alibi run is active.
 Never blocks the agent: any error exits 0 silently."""
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import wincompat  # noqa: E402,F401  (UTF-8 on Windows)
 import json, os, sys, time
 try:
     ev = json.load(sys.stdin)
     root = os.environ.get("CLAUDE_PROJECT_DIR") or ev.get("cwd") or os.getcwd()
     d = os.path.join(root, ".alibi")
+    if not os.environ.get("CLAUDE_PROJECT_DIR"):
+        # Codex passes the shell's cwd, which can be a subfolder: walk up to the run folder.
+        r = os.path.abspath(root)
+        while not os.path.exists(os.path.join(r, ".alibi", "active")) and os.path.dirname(r) != r:
+            r = os.path.dirname(r)
+        if os.path.exists(os.path.join(r, ".alibi", "active")):
+            d = os.path.join(r, ".alibi")
     if not os.path.exists(os.path.join(d, "active")):
         sys.exit(0)
     tool = ev.get("tool_name", "")
@@ -24,6 +32,14 @@ try:
     edit = None
     if tool in ("Edit", "Write", "MultiEdit", "NotebookEdit"):
         edit = (ti.get("new_string") or ti.get("content") or "")[:600]
+    elif tool == "apply_patch":  # Codex: the patch text is in tool_input.command
+        edit = str(ti.get("command") or ti.get("input") or "")[:600]
+        files = [l.split(":", 1)[1].strip() for l in str(ti.get("command") or "").splitlines()
+                 if l.startswith(("*** Update File:", "*** Add File:", "*** Delete File:"))]
+        what = ", ".join(files) or "patch"
+    if not why:
+        why = ti.get("justification") or ""
+    open(os.path.join(d, "hook_seen"), "w").write(str(time.time()))  # tells codex_log.py the hook worked
     with open(os.path.join(d, "run.jsonl"), "a") as f:
         f.write(json.dumps({"t": time.strftime("%H:%M:%S"), "tool": tool, "what": str(what)[:500],
                             "why": str(why)[:300], "edit": edit, "out": out[-1500:]}) + "\n")
