@@ -1,6 +1,6 @@
 ---
 name: config
-description: Open the Alibi settings page to choose reviewers (Claude Opus/Sonnet/Haiku, OpenAI via Codex CLI, Google via Gemini CLI, or a custom command), how many, and how their verdicts combine. Use when the user runs /alibi:config or asks to change Alibi's reviewers or models.
+description: Open the Alibi settings page to choose reviewers (Claude Opus/Sonnet/Haiku, OpenAI via Codex CLI, Google via Antigravity CLI, or a custom command), how many, and how their verdicts combine. Use when the user runs /alibi:config or asks to change Alibi's reviewers or models.
 argument-hint: "[--project] [show]"
 ---
 

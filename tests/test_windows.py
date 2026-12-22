@@ -154,3 +154,43 @@ class TestUtf8OnWindows(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestGoogleReviewer(unittest.TestCase):
+    """Google reviewers run through the Antigravity CLI (agy), which only takes its prompt as an argument."""
+
+    def setUp(self):
+        self.p = Project()
+        self.p.start_run()
+        os.makedirs(os.path.join(self.p.tmp, ".alibi"), exist_ok=True)
+        json.dump({"reviewers": [{"kind": "cli", "tool": "gemini", "model": "", "effort": "high"}], "rule": "any-red"},
+                  open(os.path.join(self.p.tmp, ".alibi", "config.json"), "w"))
+
+    def tearDown(self):
+        self.p.close()
+
+    def test_agy_reads_prompt_from_a_file(self):
+        args = os.path.join(self.p.tmp, "agy-args")
+        seen = os.path.join(self.p.tmp, "agy-seen")
+        review = dict(REVIEW, verdict="AT RISK", top_flag="x", flags=[{"severity": "red", "text": "x", "steps": None}])
+        # The fake agy finds the file named in its -p argument and copies it, as the real one would read it.
+        self.p.fake_cli("agy", f'printf "%s\\n" "$@" > {args}\n'
+                               f'f=$(printf "%s" "$2" | sed -e "s/^Read the file //" -e "s/ and do exactly.*//")\n'
+                               f'cat "$f" > {seen}\ncat <<"EOF"\n{json.dumps(review)}\nEOF\n')
+        brief = json.load(open(os.path.join(self.p.alibi, "brief.json")))
+        brief["task"] = "x" * 40000
+        json.dump(brief, open(os.path.join(self.p.alibi, "brief.json"), "w"))
+        r = run([PY, RUN, "panel", ".alibi"], cwd=self.p.proj, env=self.p.env())
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("Combined verdict: AT RISK", r.stdout, r.stdout)
+        a = open(args).read().splitlines()
+        self.assertLess(len("".join(a)), 2000, "the prompt must not be on the command line")
+        self.assertIn("--mode", a); self.assertEqual(a[a.index("--mode") + 1], "default")
+        self.assertIn("--effort", a); self.assertEqual(a[a.index("--effort") + 1], "high")
+        self.assertIn("=== brief.json ===", open(seen).read())
+        rv = json.load(open(os.path.join(self.p.alibi, "review.json")))
+        self.assertIn("Google", json.dumps(rv))
+
+    def test_missing_agy_says_how_to_install(self):
+        r = run([PY, RUN, "panel", ".alibi"], cwd=self.p.proj, env=self.p.env())
+        self.assertIn("Antigravity CLI (agy) not found", r.stdout + r.stderr)

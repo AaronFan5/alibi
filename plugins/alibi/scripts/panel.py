@@ -89,11 +89,26 @@ def ext(d, name, tool, model=None, cmd=None, effort=None):
                 + (["-c", f'model_reasoning_effort="{effort}"'] if effort else []) + ["-"])
         stdin = prompt
     elif tool == "gemini":
-        exe = shutil.which("gemini")
-        if not exe: return fail(d, name, "Gemini CLI not found. Install it with: npm i -g @google/gemini-cli")
-        # Gemini appends -p to what it reads on stdin, so the long prompt goes on stdin (see the Codex note above).
-        argv = [exe] + (["-m", model] if model else []) + ["-p", "Do the review described above."]
-        stdin = prompt
+        # Google reviewers. Since June 2026 personal Google accounts (free, AI Pro, Ultra) only work in the
+        # Antigravity CLI (agy); the old Gemini CLI still works with a paid API key, so it is the fallback.
+        exe = shutil.which("agy")
+        if exe:
+            # agy reads its prompt only from -p, and a long argument hits Windows' 32K command-line limit,
+            # so the prompt goes in a file and agy is told to read it. "default" mode keeps it from editing.
+            pf = os.path.join(d, f"prompt-{name}.md")
+            with open(pf, "w", encoding="utf-8") as f:
+                f.write(prompt)
+            argv = ([exe, "-p", f"Read the file {pf} and do exactly what it says. Print only the JSON it asks for.",
+                     "--mode", "default"] + (["--model", model] if model else []) + (["--effort", effort] if effort else []))
+            stdin = None
+        else:
+            exe = shutil.which("gemini")
+            if not exe:
+                return fail(d, name, "Antigravity CLI (agy) not found. Install it from https://antigravity.google/docs/cli "
+                                     "and run agy once to sign in with your Google account.")
+            # Gemini appends -p to what it reads on stdin, so the long prompt goes on stdin (see the Codex note above).
+            argv = [exe] + (["-m", model] if model else []) + ["-p", "Do the review described above."]
+            stdin = prompt
     else:
         if not cmd: return fail(d, name, "No command set for this reviewer. Set one in /alibi:config.")
         argv = shlex.split(cmd); stdin = prompt
@@ -122,7 +137,7 @@ NAMES = {"gpt-6.2-sol": "GPT-6.2 Sol", "gpt-6.2-astra": "GPT-6.2 Astra", "gpt-6.
 
 def label(tool, model, cmd):
     if tool == "claude": return "Claude " + (model or "").capitalize()
-    return {"codex": "OpenAI Codex", "gemini": "Google Gemini"}.get(tool, cmd or "custom") + (f" ({NAMES.get(model, model)})" if model else "")
+    return {"codex": "OpenAI Codex", "gemini": "Google"}.get(tool, cmd or "custom") + (f" ({NAMES.get(model, model)})" if model else "")
 
 def extract_json(s):
     s = re.sub(r"```(?:json)?", "", s)

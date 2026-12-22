@@ -2,7 +2,7 @@
 
 A plugin for agent runs you don't watch step by step, whether that's ten minutes or all night. Every run comes with an alibi: what you asked for, what the agent did, and the proof.
 
-Alibi runs inside **Claude Code** and, as of this version, **OpenAI's Codex** (see [Codex](#codex)). Gemini CLI is next. Reviews can already use models from other companies (see Setup).
+Alibi runs inside **Claude Code** and, as of this version, **OpenAI's Codex** (see [Codex](#codex)). Gemini is next. Reviews can already use models from other companies (see Setup).
 
 ## Setup
 
@@ -19,12 +19,12 @@ Or for local testing: `claude --plugin-dir /path/to/alibi`. Needs `python3` and 
 
 `/alibi:config` opens a settings page in your browser. There you can:
 
-- **Pick reviewers.** Add or remove as many as you want. Options are Claude Opus, Sonnet or Haiku (inside Claude Code), OpenAI (through the Codex CLI), Google (through the Gemini CLI), or any command that reads a prompt on stdin.
+- **Pick reviewers.** Add or remove as many as you want. Options are Claude Opus, Sonnet or Haiku (inside Claude Code), OpenAI (through the Codex CLI), Google (through the Antigravity CLI, `agy`), or any command that reads a prompt on stdin.
 - **Choose how verdicts combine.** At Risk if any reviewer says so, by majority vote, or only if all agree.
 
 The review page shows each reviewer's verdict and tags every flag with who raised it. `/alibi:config --project` saves settings for the current project only. The model doing the work is still chosen with Claude Code's `/model`.
 
-As a prototype, Alibi has been tested with Claude reviewers and with an OpenAI reviewer (GPT-6.2 Sol through Codex). Google reviewers are built in but not yet tested. Non-Claude reviewers run through their own CLI on your computer (`npm i -g @openai/codex` or `npm i -g @google/gemini-cli`), using your account with that company, and Alibi never handles API keys. The goal is a mixed panel, since models from different companies make different mistakes and should catch more together.
+As a prototype, Alibi has been tested with Claude reviewers and with an OpenAI reviewer (GPT-6.2 Sol through Codex). Google reviewers are built in but not yet tested. Non-Claude reviewers run through their own CLI on your computer (`npm i -g @openai/codex`, or the [Antigravity CLI](https://antigravity.google/docs/cli) for Google, which replaced Gemini CLI for personal Google accounts in June 2026), using your account with that company, and Alibi never handles API keys. The goal is a mixed panel, since models from different companies make different mistakes and should catch more together.
 
 ## Usage
 

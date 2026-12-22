@@ -1,6 +1,6 @@
 ---
 name: alibi-config
-description: Open the Alibi settings page to choose reviewers (Claude via the claude CLI, OpenAI via Codex CLI, Google via Gemini CLI, or a custom command) and how their verdicts combine. Use when the user types $alibi-config or asks to change Alibi reviewers.
+description: Open the Alibi settings page to choose reviewers (Claude via the claude CLI, OpenAI via Codex CLI, Google via Antigravity CLI, or a custom command) and how their verdicts combine. Use when the user types $alibi-config or asks to change Alibi reviewers.
 ---
 
 
