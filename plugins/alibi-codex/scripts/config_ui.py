@@ -20,8 +20,9 @@ PRESETS = {
         ["", "Default: Codex picks", 1], ["gpt-6.2-sol", "GPT-6.2 Sol (Plus plan and up)", 1], ["gpt-6.2-astra", "GPT-6.2 Astra", 1],
         ["gpt-6.1-terra", "GPT-6.1 Terra", 0], ["gpt-6.1-sol", "GPT-6.1 Sol", 0], ["gpt-6-astra", "GPT-6 Astra", 0],
         ["gpt-6-luna", "GPT-6 Luna (Free and Go plans)", 0]]},
-    "gemini": {"l": "Google (Antigravity)", "eff": EFFORTS, "models": [
-        ["", "Default: Antigravity picks", 1]]},
+    # agy names each strength as its own model ID (gemini-helium-high, ...); panel.py joins model + strength.
+    "gemini": {"l": "Google (Antigravity)", "eff": STRENGTHS[:5], "models": [
+        ["", "Default: Antigravity picks", 1], ["gemini-helium", "Gemini Helium", 1], ["gemini-4-hydrogen", "Gemini Hydrogen", 1]]},
     "custom": {"l": "Other (your own command)", "eff": None, "models": None},
 }
 RULE_NAMES = {"any-red": "Any reviewer says At Risk", "majority": "Majority vote", "all": "All must say At Risk"}
