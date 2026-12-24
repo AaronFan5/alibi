@@ -194,3 +194,32 @@ class TestGoogleReviewer(unittest.TestCase):
     def test_missing_agy_says_how_to_install(self):
         r = run([PY, RUN, "panel", ".alibi"], cwd=self.p.proj, env=self.p.env())
         self.assertIn("Antigravity CLI (agy) not found", r.stdout + r.stderr)
+
+
+class TestGoogleModelIds(unittest.TestCase):
+    """agy model IDs carry the strength, e.g. gemini-helium-high."""
+
+    def argv_for(self, model, effort):
+        p = Project(); p.start_run()
+        try:
+            os.makedirs(os.path.join(p.tmp, ".alibi"), exist_ok=True)
+            json.dump({"reviewers": [{"kind": "cli", "tool": "gemini", "model": model, "effort": effort}], "rule": "any-red"},
+                      open(os.path.join(p.tmp, ".alibi", "config.json"), "w"))
+            args = os.path.join(p.tmp, "agy-args")
+            p.fake_cli("agy", f'printf "%s\\n" "$@" > {args}\ncat <<"EOF"\n{json.dumps(REVIEW)}\nEOF\n')
+            run([PY, RUN, "panel", ".alibi"], cwd=p.proj, env=p.env())
+            return open(args).read().splitlines()
+        finally:
+            p.close()
+
+    def test_family_plus_strength(self):
+        a = self.argv_for("gemini-helium", "medium")
+        self.assertEqual(a[a.index("--model") + 1], "gemini-helium-medium"); self.assertNotIn("--effort", a)
+
+    def test_family_default_strength_is_high(self):
+        a = self.argv_for("gemini-4-hydrogen", "")
+        self.assertEqual(a[a.index("--model") + 1], "gemini-4-hydrogen-high")
+
+    def test_full_id_kept(self):
+        a = self.argv_for("gemini-helium-xhigh", "low")
+        self.assertEqual(a[a.index("--model") + 1], "gemini-helium-xhigh")

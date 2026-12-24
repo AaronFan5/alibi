@@ -98,8 +98,14 @@ def ext(d, name, tool, model=None, cmd=None, effort=None):
             pf = os.path.join(d, f"prompt-{name}.md")
             with open(pf, "w", encoding="utf-8") as f:
                 f.write(prompt)
-            argv = ([exe, "-p", f"Read the file {pf} and do exactly what it says. Print only the JSON it asks for.",
-                     "--mode", "default"] + (["--model", model] if model else []) + (["--effort", effort] if effort else []))
+            argv = [exe, "-p", f"Read the file {pf} and do exactly what it says. Print only the JSON it asks for.", "--mode", "default"]
+            if model:
+                # agy model IDs carry the strength (gemini-helium-high). Join a family name with the strength,
+                # using agy's usual "high" when none is set; a full ID typed by hand is passed as is.
+                full = model if model.endswith(("-low", "-medium", "-high", "-xhigh")) else f"{model}-{'xhigh' if effort == 'max' else (effort or 'high')}"
+                argv += ["--model", full]
+            elif effort:
+                argv += ["--effort", effort]
             stdin = None
         else:
             exe = shutil.which("gemini")
@@ -133,7 +139,8 @@ def ext(d, name, tool, model=None, cmd=None, effort=None):
     print(f"{name}: {j.get('verdict')}")
 
 NAMES = {"gpt-6.2-sol": "GPT-6.2 Sol", "gpt-6.2-astra": "GPT-6.2 Astra", "gpt-6.1-terra": "GPT-6.1 Terra",
-         "gpt-6.1-sol": "GPT-6.1 Sol", "gpt-6-astra": "GPT-6 Astra", "gpt-6-luna": "GPT-6 Luna", "pro": "Pro", "flash": "Flash"}
+         "gpt-6.1-sol": "GPT-6.1 Sol", "gpt-6-astra": "GPT-6 Astra", "gpt-6-luna": "GPT-6 Luna", "pro": "Pro", "flash": "Flash",
+         "gemini-helium": "Gemini Helium", "gemini-4-hydrogen": "Gemini Hydrogen"}
 
 def label(tool, model, cmd):
     if tool == "claude": return "Claude " + (model or "").capitalize()

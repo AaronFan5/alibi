@@ -1,7 +1,7 @@
 {
   "name": "alibi-plugins",
   "description": "Alibi: every agent run comes with an alibi.",
-  "owner": { "name": "AI Optimizer" },
+  "owner": { "name": "AaronFan5" },
   "plugins": [
     {
       "name": "alibi",
