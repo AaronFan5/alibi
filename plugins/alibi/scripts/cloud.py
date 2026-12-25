@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Project Runs: save each project's Alibi runs to your own Supabase project, and see them on one page.
+"""Project Runs: save each project's Alibi runs to the cloud, and see them on one page.
 
   cloud.py upload [ALIBI_DIR]     send the latest run (runs.py save does this when cloud saving is on)
   cloud.py dashboard [ALIBI_DIR]  open this project's Project Runs page
@@ -9,8 +9,8 @@
   cloud.py join KEY [ALIBI_DIR]   use a key someone shared with you for this project
 
 Settings live in ~/.alibi/cloud.json (set them on the /alibi:config page):
-  {"on": true, "url": "https://<project>.supabase.co", "key": "<publishable key>",
-   "projects": {"<project folder on this computer>": "<that project's key>"}}
+  {"on": true, "projects": {"<project folder on this computer>": "<that project's key>"}}
+Runs go to Alibi's own cloud unless you add "url" and "key" for a Supabase project of your own.
 Every project gets its own random key the first time it saves a run. Only someone with a
 project's key can add or read that project's runs. The database side is cloud/schema.sql
 in the Alibi repo. Off by default. Uses only the Python standard library."""
@@ -18,16 +18,32 @@ import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abs
 import json, os, re, secrets, sys, urllib.error, urllib.request
 
 PATH = os.path.join(os.path.expanduser("~"), ".alibi", "cloud.json")
+# Alibi's own cloud project, used unless you set your own Supabase project in settings.
+# A publishable key is meant to be public: on its own it can't read or change anything (see cloud/schema.sql).
+DEFAULT_URL = "https://eizrdfhtgcvwkswqctdl.supabase.co"
+DEFAULT_KEY = "sb_publishable_mOUqCnWlvo7W_BwCvZXHpw_hTfWwEWx"
 MAX_HTML = 2_000_000  # characters; a review page is usually far smaller
 
 
-def settings():
+def stored():
+    """What is saved in ~/.alibi/cloud.json, without the defaults."""
     try:
         with open(PATH, encoding="utf-8") as f:
             c = json.load(f)
     except Exception:
         return {}
     return c if isinstance(c, dict) else {}
+
+
+def settings():
+    """Saved settings, with Alibi's own cloud filled in when no Supabase project of your own is set."""
+    c = stored()
+    if not (c.get("url") and c.get("key")):
+        c["url"], c["key"] = DEFAULT_URL, DEFAULT_KEY
+        c["own"] = False
+    else:
+        c["own"] = True
+    return c
 
 
 def ready(c):
@@ -57,7 +73,7 @@ def project_key(c, d, create=True):
     k = keys.get(proj, "")
     if len(k) < 24 and create:
         k = new_project_key()
-        fresh = settings()  # re-read, so two projects saving at once don't lose each other's key
+        fresh = stored()  # re-read, so two projects saving at once don't lose each other's key
         fresh.setdefault("projects", {})
         if not isinstance(fresh["projects"], dict):
             fresh["projects"] = {}
@@ -170,7 +186,7 @@ def main(argv):
         if not rest or len(rest[0].strip()) < 24:
             sys.exit("Usage: cloud.py join KEY [ALIBI_DIR]  (the key someone shared with you)")
         d = rest[1] if len(rest) > 1 else ".alibi"
-        c = settings()
+        c = stored()
         c.setdefault("projects", {})[project_dir(d)] = rest[0].strip()
         save_settings(c)
         print(f"This project ({os.path.basename(project_dir(d))}) now uses the shared key. Its runs will be saved there.")

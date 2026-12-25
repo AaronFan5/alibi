@@ -76,6 +76,13 @@ class TestCloudSaving(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         return r.stdout
 
+    def test_on_without_own_project_uses_alibi_cloud(self):
+        os.makedirs(os.path.join(self.p.tmp, ".alibi"), exist_ok=True)
+        json.dump({"on": True}, open(os.path.join(self.p.tmp, ".alibi", "cloud.json"), "w"))
+        code = "import sys; sys.path.insert(0, %r); import cloud; c = cloud.settings(); print(c['url'], c['own'])" % SCRIPTS
+        r = run([PY, "-c", code], env=self.p.env())
+        self.assertIn("https://eizrdfhtgcvwkswqctdl.supabase.co False", r.stdout, r.stderr)
+
     def test_off_by_default_sends_nothing(self):
         out = self.save()
         self.assertEqual(self.fake.calls, [])

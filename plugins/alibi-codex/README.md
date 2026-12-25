@@ -75,10 +75,11 @@ Differences from Claude Code:
 
 ## Project Runs (optional, proof of concept)
 
-Off by default. Turn it on to save every review to your own free [Supabase](https://supabase.com) project. Each of your projects then gets its own **Project Runs** page listing every run, and you can share a project's page later. Runs always stay on your computer too.
+Off by default. Turn it on in `/alibi:config` (or `$alibi-config`) under **Project Runs**, and every review is also saved to Alibi's cloud. Each of your projects gets its own private **Project Runs** page listing every run, and you can share a project's page later. Runs always stay on your computer too.
 
-1. Create a free Supabase project. In its **SQL Editor**, run [`cloud/schema.sql`](cloud/schema.sql). It makes a `runs` table that the API can't read directly, plus three functions that only add or show runs for a matching project key.
-2. In `/alibi:config` (or `$alibi-config`), under **Project Runs**: tick the box, paste the project URL and the **publishable** key (Project Settings → API Keys), press **Test connection**, then **Save**. Never paste the secret (service_role) key.
-3. Do a run. The first time a project saves a run, Alibi makes a private key for that project, kept in `~/.alibi/cloud.json`.
+- `/alibi:runs cloud` (or `$alibi-runs cloud`) opens the project's Project Runs page; click a run to open its review page.
+- The first time a project saves a run, Alibi makes a private key for that project, kept in `~/.alibi/cloud.json`. Only someone with that key can see or add to the project's runs.
+- `/alibi:runs share` prints the project's key. Anyone you give it to types `/alibi:runs join <key>` in their copy of the project, and you both see the same page.
+- What is sent: the task, the review, the review page (which includes the agent's code change) and the project's folder name, never its full path.
 
-`/alibi:runs cloud` (or `$alibi-runs cloud`) opens the project's Project Runs page; click a run to open its review page. `/alibi:runs share` prints the project's key: anyone you give it to can see and add to that project's runs, after typing `/alibi:runs join <key>` in their copy of the project. What is sent: the task, the review, the review page (which includes the agent's code change) and the project's folder name, never its full path.
+**Your own Supabase instead:** to keep runs in your own free [Supabase](https://supabase.com) project, run [`cloud/schema.sql`](cloud/schema.sql) in its SQL Editor, then paste its URL and **publishable** key under "Use your own Supabase project" in settings. Never paste the secret (service_role) key.
