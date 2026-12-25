@@ -7,6 +7,7 @@
 import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import wincompat  # noqa: E402,F401  (UTF-8 on Windows)
 import json, os, sys, threading, webbrowser
 from http.server import BaseHTTPRequestHandler, HTTPServer
+import cloud
 
 DEFAULT = {"reviewers": [{"kind": "claude", "model": "auto"}], "rule": "any-red"}
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
@@ -82,6 +83,10 @@ select:focus,input:focus{outline:2px solid #ededef55;outline-offset:1px}
 .foot{display:flex;gap:12px;align-items:center;margin-top:40px}
 .save{background:var(--ink);color:#0a0a0b;border:0;border-radius:10px;padding:12px 22px;font:600 15px Geist,sans-serif;cursor:pointer}
 .status{color:var(--g);font-size:14px}
+.cl{padding:16px;display:flex;flex-direction:column;gap:14px}
+.chk{display:flex;gap:10px;align-items:center;font-size:15px;cursor:pointer}.chk input{width:auto}
+.pair{display:flex;gap:10px;align-items:center}.pair input{flex:1}
+.hint a,.note a{color:var(--ink)}
 .cost{font:500 13px "Geist Mono",monospace;color:var(--mute);margin-left:auto}
 </style></head><body>
 <header class="bar"><div class="barin"><div class="brand"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.6"><circle class="r1" cx="16" cy="16" r="13" stroke-dasharray="58 24"/><circle class="r2" cx="16" cy="16" r="9" stroke-dasharray="36 21"/><circle class="r3" cx="16" cy="16" r="5" stroke-dasharray="20 11"/></g><circle cx="16" cy="16" r="1.7" fill="currentColor"/></svg>Alibi</div><span class="crumb">settings</span></div></header>
@@ -101,6 +106,17 @@ select:focus,input:focus{outline:2px solid #ededef55;outline-offset:1px}
 <h2>Combined Verdict</h2>
 <p class="hint">How the reviewers' verdicts become one.</p>
 <div class="opts" id="rule"></div>
+
+<h2>Project Runs</h2>
+<p class="hint">Off by default. When it's on, every review is also saved to your own free <a href="https://supabase.com" target="_blank">Supabase</a> project, and each of your projects gets its own Project Runs page listing every run. Runs always stay on this computer too.</p>
+<div class="card cl">
+<label class="chk"><input type="checkbox" id="cl_on"> Save every review to the cloud</label>
+<div class="cell"><span class="lab">Project URL</span><input id="cl_url" placeholder="https://xxxx.supabase.co" autocomplete="off"></div>
+<div class="cell"><span class="lab">Publishable key</span><input id="cl_key" placeholder="sb_publishable_… (Project Settings → API Keys)" autocomplete="off"></div>
+<span class="sm">Each project gets its own private key automatically, so its runs stay separate. To share one project's runs later, run <code>/alibi:runs share</code> in it. Never paste your Supabase secret (service_role) key here.</span>
+<div class="pair"><button class="opt" id="cl_test" type="button">Test connection</button><span class="sm" id="cl_st"></span></div>
+<p class="sm">What is sent: the task, the review (verdict, goals, flags), the review page and the project's folder name, never its full path. Not your code files, though the review page includes the agent's code change.</p>
+</div>
 
 <div class="foot"><button class="save" id="save">Save</button><span class="status" id="st"></span><span class="cost" id="cost"></span></div>
 </div>
@@ -144,12 +160,37 @@ function draw(){
  document.querySelectorAll('.eff').forEach(s=>s.onchange=e=>{const r=R(s);if(e.target.value)r.effort=e.target.value;else delete r.effort});
  document.querySelectorAll('.cmd').forEach(s=>s.oninput=e=>R(s).cmd=e.target.value.trim());
  document.querySelectorAll('.x').forEach(b=>b.onclick=()=>{C.reviewers.splice(+b.dataset.i,1);draw()});
- document.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{C.rule=b.dataset.v;draw()});
+ document.querySelectorAll('#rule .opt').forEach(b=>b.onclick=()=>{C.rule=b.dataset.v;draw()});
 }
 $('add').onclick=()=>{C.reviewers.push({kind:'claude',model:'sonnet'});draw()};
-$('save').onclick=async()=>{const out={reviewers:C.reviewers.map(r=>{const o={...r};delete o._other;return o}),rule:C.rule};const r=await fetch('/save',{method:'POST',body:JSON.stringify(out)});$('st').textContent=r.ok?'Saved. You can close this tab.':'Could not save.'};
+const CL=C._cloud||{};$('cl_on').checked=!!CL.on;$('cl_url').value=CL.url||'';$('cl_key').value=CL.key||'';
+const cloud=()=>({on:$('cl_on').checked,url:$('cl_url').value.trim(),key:$('cl_key').value.trim()});
+$('cl_test').onclick=async()=>{$('cl_st').textContent='Testing…';try{const r=await fetch('/cloud-test',{method:'POST',body:JSON.stringify(cloud())});$('cl_st').textContent=await r.text()}catch(e){$('cl_st').textContent='Could not test.'}};
+$('save').onclick=async()=>{const out={reviewers:C.reviewers.map(r=>{const o={...r};delete o._other;return o}),rule:C.rule,cloud:cloud()};const r=await fetch('/save',{method:'POST',body:JSON.stringify(out)});$('st').textContent=r.ok?'Saved. You can close this tab.':'Could not save.'};
 draw();
 </script></body></html>"""
+
+def clean_cloud(c):
+    c = {k: str(c.get(k, "")).strip()[:300] for k in ("url", "key")} | {"on": bool(c.get("on"))}
+    if c["url"] and not c["url"].startswith("https://"):
+        c["url"] = ""
+    return c
+
+
+def cloud_check(c):
+    if not (c["url"] and c["key"]):
+        return "Add the project URL and the publishable key first."
+    if "secret" in c["key"] or "service_role" in c["key"]:
+        return "That looks like a secret key. Use the publishable key instead."
+    code, out = cloud.call(c, "alibi_list_runs", {"project_key": cloud.new_project_key(), "max_rows": 1}, timeout=10)
+    if code == 200:
+        return "Connected. Press Save to turn it on."
+    if code == 404 or "alibi_list_runs" in str(out):
+        return "Connected, but Alibi's tables are missing. Run schema.sql in the Supabase SQL Editor."
+    if code in (401, 403):
+        return f"Supabase refused the key ({code}). Check the publishable key."
+    return f"Could not connect ({code or 'no connection'}): {str(out)[:200]}"
+
 
 def serve(project):
     g, p = paths(project)
@@ -158,6 +199,7 @@ def serve(project):
     cur.pop("_from", None)
     cur["_scope"] = "project" if project else "global"
     cur["_path"] = target.replace(os.path.expanduser("~"), "~")
+    cur["_cloud"] = {k: v for k, v in cloud.settings().items() if k in ("on", "url", "key")}  # project keys stay off the page
     page = PAGE.replace("__CONFIG__", json.dumps(cur).replace("</", "<\\/")).replace("__PRESETS__", json.dumps(PRESETS))
     done = threading.Event()
 
@@ -168,6 +210,15 @@ def serve(project):
             self.send_header("Content-Type", "text/html; charset=utf-8"); self.send_header("Content-Length", str(len(b)))
             self.end_headers(); self.wfile.write(b)
         def do_POST(self):
+            if self.path == "/cloud-test" and self.headers.get("Host", "").split(":")[0] in ("127.0.0.1", "localhost"):
+                try:
+                    c = clean_cloud(json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0)))))
+                    c["on"] = True
+                    msg = cloud_check(c)
+                except Exception as e:
+                    msg = f"Could not test: {e}"
+                b = msg.encode("utf-8"); self.send_response(200)
+                self.send_header("Content-Type", "text/plain; charset=utf-8"); self.end_headers(); self.wfile.write(b); return
             if self.path != "/save" or self.headers.get("Host", "").split(":")[0] not in ("127.0.0.1", "localhost"):
                 self.send_response(403); self.end_headers(); return
             try:
@@ -183,6 +234,10 @@ def serve(project):
                 rule = d.get("rule") if d.get("rule") in ("any-red", "majority", "all") else "any-red"
                 os.makedirs(os.path.dirname(target), exist_ok=True)
                 json.dump({"reviewers": revs or DEFAULT["reviewers"], "rule": rule}, open(target, "w"), indent=2)
+                if isinstance(d.get("cloud"), dict):
+                    # Always saved for the whole computer, never in a project folder, since it holds the project keys.
+                    # Keep the per-project keys already saved; the page only sets on, url and key.
+                    cloud.save_settings({**cloud.settings(), **clean_cloud(d["cloud"])})
                 self.send_response(200); self.end_headers(); self.wfile.write(b"ok"); done.set()
             except Exception:
                 self.send_response(400); self.end_headers()

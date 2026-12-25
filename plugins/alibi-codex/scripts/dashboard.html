@@ -1,0 +1,78 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Alibi · Project Runs</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..800&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0a0a0b;--paper:#111113;--ink:#ededef;--mute:#8a8a90;--hair:#222226;--rule:#2c2c31;--g:#3fb950;--r:#f85149;--y:#d29922}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Geist,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1000px;margin:0 auto;padding:48px 28px 80px}
+h1{font-size:44px;font-weight:700;letter-spacing:-.04em;margin:0 0 6px;line-height:1.05}
+.sub{color:var(--mute);margin:0 0 28px}
+.card{border:1px solid var(--hair);background:var(--paper);border-radius:14px}
+.set{padding:16px;display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:10px;align-items:end;margin-bottom:24px}
+@media (max-width:760px){.set{grid-template-columns:1fr}}
+.lab{display:block;font:500 11px "Geist Mono",monospace;color:var(--mute);text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px}
+input{width:100%;background:#0d0d0f;color:var(--ink);border:1px solid var(--rule);border-radius:8px;padding:9px 10px;font:14px Geist,sans-serif}
+button{background:var(--ink);color:#0a0a0b;border:0;border-radius:8px;padding:10px 16px;font:600 14px Geist,sans-serif;cursor:pointer}
+.stats{display:flex;gap:28px;margin:0 0 18px;color:var(--mute);font-size:14px}.stats b{color:var(--ink);font-size:22px;display:block;font-weight:650}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font:500 11px "Geist Mono",monospace;color:var(--mute);text-transform:uppercase;letter-spacing:.04em;padding:12px 14px;border-bottom:1px solid var(--hair)}
+td{padding:12px 14px;border-top:1px solid var(--hair);vertical-align:top}
+tr.run{cursor:pointer}tr.run:hover td{background:#16161a}
+.v{font:600 12px "Geist Mono",monospace;padding:3px 8px;border-radius:999px;white-space:nowrap}
+.ok{color:var(--g);background:#3fb95018}.risk{color:var(--r);background:#f8514918}.none{color:var(--mute);background:#ffffff10}
+.t{font-size:14.5px}.f{color:var(--mute);font-size:13px;margin-top:3px}
+.m{font:12.5px "Geist Mono",monospace;color:var(--mute);white-space:nowrap}
+.msg{padding:28px;color:var(--mute);text-align:center}
+.filter{display:flex;gap:8px;margin-bottom:12px}.filter input{max-width:320px}
+</style></head><body><div class="wrap">
+<h1 id="h">Project Runs</h1><p class="sub">Every agent run saved for this project, newest first. Click a run to open its review page.</p>
+<div class="card set" id="set">
+<div><span class="lab">Project URL</span><input id="url" placeholder="https://xxxx.supabase.co"></div>
+<div><span class="lab">Publishable key</span><input id="key" placeholder="sb_publishable_…"></div>
+<div><span class="lab">Project key</span><input id="pk" placeholder="proj_…" spellcheck="false"></div>
+<button id="go">Show runs</button>
+</div>
+<div class="stats" id="stats"></div>
+<div class="filter"><input id="q" placeholder="Filter by task or flag"></div>
+<div class="card"><table><thead><tr><th>When</th><th>Verdict</th><th>Task</th><th>Reviewers</th></tr></thead><tbody id="rows"><tr><td colspan="4" class="msg">Enter your settings above.</td></tr></tbody></table></div>
+</div>
+<script>
+const PRE=__SETTINGS__;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const saved=JSON.parse(localStorage.getItem('alibi-cloud')||'{}');
+for(const [k,id] of [['url','url'],['key','key'],['project_key','pk']])$(id).value=(PRE&&PRE[k])||saved[k]||'';
+if(PRE&&PRE.project)$('h').textContent='Project Runs · '+PRE.project;
+if(PRE&&PRE.url)$('set').style.display='none';
+let RUNS=[];
+const S=()=>({url:$('url').value.trim().replace(/\/+$/,''),key:$('key').value.trim(),project_key:$('pk').value.trim()});
+const rpc=(s,fn,args)=>fetch(`${s.url}/rest/v1/rpc/${fn}`,{method:'POST',headers:{apikey:s.key,Authorization:'Bearer '+s.key,'Content-Type':'application/json'},body:JSON.stringify(args)});
+function when(t){const d=new Date(t);return d.toLocaleDateString(undefined,{month:'short',day:'numeric'})+' '+d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}
+function cls(v){return v==='AT RISK'?'risk':(v==='NO REVIEW'?'none':'ok')}
+function label(v){return v==='AT RISK'?'At risk':(v==='NO REVIEW'?'No review':'Looks right')}
+function draw(){
+ const q=$('q').value.toLowerCase();
+ const list=RUNS.filter(r=>!q||(r.task+' '+r.top_flag).toLowerCase().includes(q));
+ const risk=RUNS.filter(r=>r.verdict==='AT RISK').length;
+ $('stats').innerHTML=`<div><b>${RUNS.length}</b>runs</div><div><b>${RUNS.length-risk}</b>looked right</div><div><b>${risk}</b>at risk</div>`;
+ $('rows').innerHTML=list.length?list.map((r,i)=>`<tr class="run" data-id="${esc(r.id)}"><td class="m">${esc(when(r.created_at))}</td><td><span class="v ${cls(r.verdict)}">${label(r.verdict)}</span></td><td><div class="t">${esc(r.task)}</div>${r.top_flag?`<div class="f">${esc(r.top_flag)}</div>`:''}</td><td class="m">${esc(r.panel)}</td></tr>`).join(''):`<tr><td colspan="4" class="msg">${RUNS.length?'No runs match.':'No runs saved for this project yet.'}</td></tr>`;
+ document.querySelectorAll('tr.run').forEach(tr=>tr.onclick=()=>openRun(tr.dataset.id));
+}
+async function load(){
+ const s=S();if(!s.url||!s.key||!s.project_key){$('rows').innerHTML='<tr><td colspan="4" class="msg">Enter all three settings.</td></tr>';return}
+ localStorage.setItem('alibi-cloud',JSON.stringify(s));
+ $('rows').innerHTML='<tr><td colspan="4" class="msg">Loading…</td></tr>';
+ try{const r=await rpc(s,'alibi_list_runs',{project_key:s.project_key,max_rows:500});
+  if(!r.ok)throw new Error(r.status+' '+(await r.text()).slice(0,200));RUNS=await r.json();draw()}
+ catch(e){$('rows').innerHTML=`<tr><td colspan="4" class="msg">Could not load runs: ${esc(e.message)}</td></tr>`}
+}
+async function openRun(id){
+ const s=S();const w=window.open('','_blank');
+ const r=await rpc(s,'alibi_get_run',{project_key:s.project_key,run_id:id});
+ const [x]=await r.json();
+ const page=x&&x.html?x.html:`<pre style="font:14px monospace;white-space:pre-wrap;padding:24px">${esc((x&&x.summary)||'No review page was saved for this run.')}</pre>`;
+ w.location=URL.createObjectURL(new Blob([page],{type:'text/html'}));
+}
+$('go').onclick=load;$('q').oninput=draw;
+if($('url').value&&$('key').value&&$('pk').value)load();
+</script></body></html>

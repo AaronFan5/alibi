@@ -6,7 +6,7 @@
   runs.py all                rebuild ~/.alibi/index.html (every project on this machine)
   runs.py gate [ALIBI_DIR]   exit 1 if the latest run is AT RISK (for a pre-push hook or CI)
 
-Everything stays on this machine."""
+Runs stay on this machine, unless cloud saving is turned on in settings (see cloud.py)."""
 import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import wincompat  # noqa: E402,F401  (UTF-8 on Windows)
 import re
 import html, json, os, shutil, sys, time
@@ -59,6 +59,11 @@ def save(d):
     index(d)
     build_all()
     print(os.path.join(d, "runs", "index.html"))
+    try:  # also send it to the team's cloud project, if that is turned on in settings (off by default)
+        import cloud
+        cloud.upload(d)
+    except Exception as e:
+        print(f"Could not save this run to the cloud: {e}. It is still saved on this computer.")
 
 
 def project_runs(d):

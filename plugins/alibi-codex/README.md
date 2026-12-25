@@ -72,3 +72,13 @@ Differences from Claude Code:
 **Windows:** Alibi needs Python 3. Install it from [python.org](https://www.python.org/downloads/) and tick "Add python.exe to PATH" (the `python` that ships with Windows is only a shortcut to the Microsoft Store). Every step the skills run is a single Python command, so it works in PowerShell and cmd, and the skills use `python` where `python3` doesn't exist. The step hook is set up as `python3`; if it can't start on your machine, Alibi rebuilds the steps from Codex's session log instead, as above.
 
 **For contributors:** `plugins/alibi` is the one codebase. Make every change there (scripts, skills, reviewer, version); `plugins/alibi-codex` is generated from it and is never edited by hand. Run `git config core.hooksPath .githooks` once per clone, and every commit then copies the scripts, README and version over and rebuilds the Codex skills automatically. To do it by hand: `python3 tools/sync_codex.py`. GitHub runs `tools/sync_codex.py --check` and the tests on every push and fails if the two drift apart.
+
+## Project Runs (optional, proof of concept)
+
+Off by default. Turn it on to save every review to your own free [Supabase](https://supabase.com) project. Each of your projects then gets its own **Project Runs** page listing every run, and you can share a project's page later. Runs always stay on your computer too.
+
+1. Create a free Supabase project. In its **SQL Editor**, run [`cloud/schema.sql`](cloud/schema.sql). It makes a `runs` table that the API can't read directly, plus three functions that only add or show runs for a matching project key.
+2. In `/alibi:config` (or `$alibi-config`), under **Project Runs**: tick the box, paste the project URL and the **publishable** key (Project Settings → API Keys), press **Test connection**, then **Save**. Never paste the secret (service_role) key.
+3. Do a run. The first time a project saves a run, Alibi makes a private key for that project, kept in `~/.alibi/cloud.json`.
+
+`/alibi:runs cloud` (or `$alibi-runs cloud`) opens the project's Project Runs page; click a run to open its review page. `/alibi:runs share` prints the project's key: anyone you give it to can see and add to that project's runs, after typing `/alibi:runs join <key>` in their copy of the project. What is sent: the task, the review, the review page (which includes the agent's code change) and the project's folder name, never its full path.

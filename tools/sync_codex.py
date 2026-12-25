@@ -16,7 +16,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, "plugins", "alibi")
 DST = os.path.join(ROOT, "plugins", "alibi-codex")
 PAIRS = [(os.path.join("scripts", f), os.path.join("scripts", f))
-         for f in sorted(os.listdir(os.path.join(SRC, "scripts"))) if f.endswith(".py")]
+         for f in sorted(os.listdir(os.path.join(SRC, "scripts"))) if f.endswith((".py", ".html"))]
 PAIRS.append((os.path.join("agents", "reviewer.md"), os.path.join("agents", "reviewer.md")))
 PAIRS.append((os.path.join("..", "..", "README.md"), "README.md"))  # the repo README, shown on the Codex plugin page
 
@@ -63,7 +63,7 @@ def main():
             open(f, "w").write(text)
             print("wrote", os.path.join("skills", n, "SKILL.md"))
     extra = [f for f in os.listdir(os.path.join(DST, "scripts"))
-             if f.endswith(".py") and not os.path.exists(os.path.join(SRC, "scripts", f))] if os.path.isdir(os.path.join(DST, "scripts")) else []
+             if f.endswith((".py", ".html")) and not os.path.exists(os.path.join(SRC, "scripts", f))] if os.path.isdir(os.path.join(DST, "scripts")) else []
     version_ok = sync_version(check)
     if check and (bad or extra or not version_ok):
         print("Codex plugin is out of sync. Run: python3 tools/sync_codex.py")
