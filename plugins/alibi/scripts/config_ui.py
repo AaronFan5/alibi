@@ -108,12 +108,15 @@ select:focus,input:focus{outline:2px solid #ededef55;outline-offset:1px}
 <div class="opts" id="rule"></div>
 
 <h2>Project Runs</h2>
-<p class="hint">Off by default. When it's on, every review is also saved to your own free <a href="https://supabase.com" target="_blank">Supabase</a> project, and each of your projects gets its own Project Runs page listing every run. Runs always stay on this computer too.</p>
+<p class="hint">Off by default. When it's on, every review is also saved to Alibi's cloud, and each of your projects gets its own private Project Runs page listing every run (<code>/alibi:runs cloud</code>). Runs always stay on this computer too.</p>
 <div class="card cl">
 <label class="chk"><input type="checkbox" id="cl_on"> Save every review to the cloud</label>
+<details id="cl_adv"><summary class="sm" style="cursor:pointer">Use your own Supabase project instead (advanced)</summary>
+<p class="sm">Leave these empty to use Alibi's cloud. To keep runs in your own free <a href="https://supabase.com" target="_blank">Supabase</a> project, run <code>cloud/schema.sql</code> from the Alibi repo in its SQL Editor, then paste its URL and publishable key here. Never paste the secret (service_role) key.</p>
 <div class="cell"><span class="lab">Project URL</span><input id="cl_url" placeholder="https://xxxx.supabase.co" autocomplete="off"></div>
-<div class="cell"><span class="lab">Publishable key</span><input id="cl_key" placeholder="sb_publishable_… (Project Settings → API Keys)" autocomplete="off"></div>
-<span class="sm">Each project gets its own private key automatically, so its runs stay separate. To share one project's runs later, run <code>/alibi:runs share</code> in it. Never paste your Supabase secret (service_role) key here.</span>
+<div class="cell" style="margin-top:10px"><span class="lab">Publishable key</span><input id="cl_key" placeholder="sb_publishable_… (Project Settings → API Keys)" autocomplete="off"></div>
+</details>
+<span class="sm">Each project gets its own private key automatically, so its runs stay separate. To share one project's runs later, run <code>/alibi:runs share</code> in it. </span>
 <div class="pair"><button class="opt" id="cl_test" type="button">Test connection</button><span class="sm" id="cl_st"></span></div>
 <p class="sm">What is sent: the task, the review (verdict, goals, flags), the review page and the project's folder name, never its full path. Not your code files, though the review page includes the agent's code change.</p>
 </div>
@@ -163,7 +166,7 @@ function draw(){
  document.querySelectorAll('#rule .opt').forEach(b=>b.onclick=()=>{C.rule=b.dataset.v;draw()});
 }
 $('add').onclick=()=>{C.reviewers.push({kind:'claude',model:'sonnet'});draw()};
-const CL=C._cloud||{};$('cl_on').checked=!!CL.on;$('cl_url').value=CL.url||'';$('cl_key').value=CL.key||'';
+const CL=C._cloud||{};$('cl_on').checked=!!CL.on;$('cl_url').value=CL.url||'';$('cl_key').value=CL.key||'';if(CL.url)$('cl_adv').open=true;
 const cloud=()=>({on:$('cl_on').checked,url:$('cl_url').value.trim(),key:$('cl_key').value.trim()});
 $('cl_test').onclick=async()=>{$('cl_st').textContent='Testing…';try{const r=await fetch('/cloud-test',{method:'POST',body:JSON.stringify(cloud())});$('cl_st').textContent=await r.text()}catch(e){$('cl_st').textContent='Could not test.'}};
 $('save').onclick=async()=>{const out={reviewers:C.reviewers.map(r=>{const o={...r};delete o._other;return o}),rule:C.rule,cloud:cloud()};const r=await fetch('/save',{method:'POST',body:JSON.stringify(out)});$('st').textContent=r.ok?'Saved. You can close this tab.':'Could not save.'};
@@ -179,7 +182,11 @@ def clean_cloud(c):
 
 def cloud_check(c):
     if not (c["url"] and c["key"]):
-        return "Add the project URL and the publishable key first."
+        if c["url"] or c["key"]:
+            return "For your own Supabase project, fill in both the URL and the publishable key, or leave both empty."
+        c = dict(c, url=cloud.DEFAULT_URL, key=cloud.DEFAULT_KEY)
+        if not c["key"]:
+            return "Alibi's cloud isn't set up in this version yet."
     if "secret" in c["key"] or "service_role" in c["key"]:
         return "That looks like a secret key. Use the publishable key instead."
     code, out = cloud.call(c, "alibi_list_runs", {"project_key": cloud.new_project_key(), "max_rows": 1}, timeout=10)
@@ -199,7 +206,7 @@ def serve(project):
     cur.pop("_from", None)
     cur["_scope"] = "project" if project else "global"
     cur["_path"] = target.replace(os.path.expanduser("~"), "~")
-    cur["_cloud"] = {k: v for k, v in cloud.settings().items() if k in ("on", "url", "key")}  # project keys stay off the page
+    cur["_cloud"] = {k: v for k, v in cloud.stored().items() if k in ("on", "url", "key")}  # project keys stay off the page
     page = PAGE.replace("__CONFIG__", json.dumps(cur).replace("</", "<\\/")).replace("__PRESETS__", json.dumps(PRESETS))
     done = threading.Event()
 
@@ -237,7 +244,11 @@ def serve(project):
                 if isinstance(d.get("cloud"), dict):
                     # Always saved for the whole computer, never in a project folder, since it holds the project keys.
                     # Keep the per-project keys already saved; the page only sets on, url and key.
-                    cloud.save_settings({**cloud.settings(), **clean_cloud(d["cloud"])})
+                    c = {**cloud.stored(), **clean_cloud(d["cloud"])}
+                    for k in ("url", "key"):
+                        if not c.get(k):
+                            c.pop(k, None)  # empty means Alibi's cloud
+                    cloud.save_settings(c)
                 self.send_response(200); self.end_headers(); self.wfile.write(b"ok"); done.set()
             except Exception:
                 self.send_response(400); self.end_headers()
