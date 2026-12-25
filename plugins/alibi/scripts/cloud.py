@@ -1,0 +1,188 @@
+#!/usr/bin/env python3
+"""Project Runs: save each project's Alibi runs to your own Supabase project, and see them on one page.
+
+  cloud.py upload [ALIBI_DIR]     send the latest run (runs.py save does this when cloud saving is on)
+  cloud.py dashboard [ALIBI_DIR]  open this project's Project Runs page
+  cloud.py list [ALIBI_DIR]       print this project's latest saved runs
+  cloud.py test                   check that the settings work
+  cloud.py key [ALIBI_DIR]        print this project's key, to share its runs with someone
+  cloud.py join KEY [ALIBI_DIR]   use a key someone shared with you for this project
+
+Settings live in ~/.alibi/cloud.json (set them on the /alibi:config page):
+  {"on": true, "url": "https://<project>.supabase.co", "key": "<publishable key>",
+   "projects": {"<project folder on this computer>": "<that project's key>"}}
+Every project gets its own random key the first time it saves a run. Only someone with a
+project's key can add or read that project's runs. The database side is cloud/schema.sql
+in the Alibi repo. Off by default. Uses only the Python standard library."""
+import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import wincompat  # noqa: E402,F401  (UTF-8 on Windows)
+import json, os, re, secrets, sys, urllib.error, urllib.request
+
+PATH = os.path.join(os.path.expanduser("~"), ".alibi", "cloud.json")
+MAX_HTML = 2_000_000  # characters; a review page is usually far smaller
+
+
+def settings():
+    try:
+        with open(PATH, encoding="utf-8") as f:
+            c = json.load(f)
+    except Exception:
+        return {}
+    return c if isinstance(c, dict) else {}
+
+
+def ready(c):
+    return bool(c.get("on") and c.get("url") and c.get("key"))
+
+
+def new_project_key():
+    return "proj_" + secrets.token_urlsafe(24)
+
+
+def project_dir(d):
+    return os.path.dirname(os.path.abspath(d))
+
+
+def save_settings(c):
+    os.makedirs(os.path.dirname(PATH), exist_ok=True)
+    tmp = PATH + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(c, f, indent=2)
+    os.replace(tmp, PATH)
+
+
+def project_key(c, d, create=True):
+    """This project's key, made the first time the project saves a run. Kept only on this computer."""
+    proj = project_dir(d)
+    keys = c.get("projects") if isinstance(c.get("projects"), dict) else {}
+    k = keys.get(proj, "")
+    if len(k) < 24 and create:
+        k = new_project_key()
+        fresh = settings()  # re-read, so two projects saving at once don't lose each other's key
+        fresh.setdefault("projects", {})
+        if not isinstance(fresh["projects"], dict):
+            fresh["projects"] = {}
+        fresh["projects"][proj] = k
+        save_settings(fresh)
+        c["projects"] = fresh["projects"]
+    return k
+
+
+def call(c, fn, args, timeout=20):
+    """Call one of the alibi_* database functions from schema.sql."""
+    url = c["url"].rstrip("/") + "/rest/v1/rpc/" + fn
+    req = urllib.request.Request(url, data=json.dumps(args).encode("utf-8"), method="POST", headers={
+        "apikey": c["key"], "Authorization": "Bearer " + c["key"], "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            raw = r.read().decode("utf-8", "replace")
+            return r.status, (json.loads(raw) if raw.strip() else None)
+    except urllib.error.HTTPError as e:
+        return e.code, e.read().decode("utf-8", "replace")[:400]
+    except (urllib.error.URLError, OSError) as e:
+        return 0, str(getattr(e, "reason", e))
+
+
+def read(d, name, default):
+    try:
+        with open(os.path.join(d, name), encoding="utf-8") as f:
+            return json.load(f) if name.endswith(".json") else f.read()
+    except Exception:
+        return default
+
+
+def row(d, c, key):
+    d = os.path.abspath(d)
+    brief = read(d, "brief.json", {}) or {}
+    rev = read(d, "review.json", {}) or {}
+    html = read(d, "review.html", "") or ""
+    host = (read(d, "host", "") or "").strip() or "claude"
+    panel = ", ".join(str(r.get("label") or r.get("model_label") or "") for r in rev.get("panel", []) if isinstance(r, dict))
+    try:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import summary as S
+        text = S.build(d)
+    except Exception:
+        text = ""
+    task = re.sub(r"\s*\(full report in [^)]*\)\s*$", "", brief.get("task", ""), flags=re.I)
+    return {"project_key": key,
+            # Only the folder name, never the full path (it can contain your user name).
+            "project": os.path.basename(os.path.dirname(d)),
+            "task": task[:2000], "verdict": str(rev.get("verdict") or "NO REVIEW"),
+            "top_flag": str(rev.get("top_flag") or "")[:1000], "host": host, "panel": panel or str(rev.get("model_label") or rev.get("reviewer", "")),
+            "summary": text[:20000], "review": rev, "html": html if len(html) <= MAX_HTML else ""}
+
+
+def upload(d, quiet=False):
+    c = settings()
+    if not ready(c):
+        return None  # cloud saving is off: nothing to do, say nothing
+    code, out = call(c, "alibi_add_run", {"p": row(d, c, project_key(c, d))})
+    if code in (200, 201, 204):
+        print("Saved to the cloud.")
+        return True
+    print(f"Could not save this run to the cloud ({code or 'no connection'}): {out}. It is still saved on this computer.")
+    return False
+
+
+def need(c):
+    if not ready(c):
+        sys.exit("Cloud saving is off or not set up. Turn it on in the Alibi settings (/alibi:config, or $alibi-config in Codex), under Project Runs.")
+
+
+def main(argv):
+    cmd = argv[1] if len(argv) > 1 else ""
+    rest = argv[2:]
+    if cmd == "upload":
+        upload(rest[0] if rest else ".alibi")
+    elif cmd in ("list", "dashboard", "key"):
+        d = rest[0] if rest else ".alibi"
+        c = settings(); need(c)
+        k = project_key(c, d, create=False)
+        if cmd == "key":
+            if not k:
+                sys.exit("This project hasn't saved a run to the cloud yet, so it has no key.")
+            print(k)
+            print("Anyone with this key can see and add to this project's runs. Share it only with people you trust.", file=sys.stderr)
+            return
+        if cmd == "list":
+            if not k:
+                print("No runs saved for this project yet."); return
+            code, out = call(c, "alibi_list_runs", {"project_key": k, "max_rows": 20})
+            if code != 200:
+                sys.exit(f"Could not reach your Supabase project ({code or 'no connection'}): {out}")
+            for r in out or []:
+                print(f"{r['created_at'][:16].replace('T', ' ')}  {r['verdict']:10}  {r['task'][:80]}")
+            if not out:
+                print("No runs saved for this project yet.")
+            return
+        page = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "dashboard.html"), encoding="utf-8").read()
+        pre = {"url": c["url"], "key": c["key"], "project_key": k, "project": os.path.basename(project_dir(d))}
+        out = os.path.join(os.path.abspath(d), "project-runs.html")
+        with open(out, "w", encoding="utf-8") as f:
+            f.write(page.replace("__SETTINGS__", json.dumps(pre).replace("</", "<\\/")))
+        print(out)
+        try:
+            from openurl import open_url, file_url
+            open_url(file_url(out))
+        except Exception:
+            pass
+    elif cmd == "join":
+        if not rest or len(rest[0].strip()) < 24:
+            sys.exit("Usage: cloud.py join KEY [ALIBI_DIR]  (the key someone shared with you)")
+        d = rest[1] if len(rest) > 1 else ".alibi"
+        c = settings()
+        c.setdefault("projects", {})[project_dir(d)] = rest[0].strip()
+        save_settings(c)
+        print(f"This project ({os.path.basename(project_dir(d))}) now uses the shared key. Its runs will be saved there.")
+    elif cmd == "test":
+        c = settings(); need(c)
+        code, out = call(c, "alibi_list_runs", {"project_key": new_project_key(), "max_rows": 1})
+        if code != 200:
+            sys.exit(f"Could not reach your Supabase project ({code or 'no connection'}): {out}")
+        print("Cloud saving works.")
+    else:
+        print(__doc__)
+
+
+if __name__ == "__main__":
+    main(sys.argv)

@@ -75,7 +75,7 @@ out['alibi-config'] = head('alibi-config', 'Open the Alibi settings page to choo
 # runs
 b = open(os.path.join(PLUGINS, 'alibi/skills/runs/SKILL.md')).read().split('---', 2)[2]
 b = b.replace('# Past Alibi runs\n', '# Past Alibi runs (Codex)\n' + P.format(name='alibi-runs'))
-out['alibi-runs'] = head('alibi-runs', 'Show past Alibi runs, red or green, so the user can scan a week of agent work. Use when the user types $alibi-runs or asks for past Alibi runs. Add "all" for every project on this machine.') + common(b, 'alibi-runs')
+out['alibi-runs'] = head('alibi-runs', 'Show past Alibi runs, red or green, so the user can scan a week of agent work. Use when the user types $alibi-runs or asks for past Alibi runs. Add "all" for every project on this machine, "cloud" for this project\'s Project Runs page, or "share" to share that page.') + common(b, 'alibi-runs')
 for _n, _t in out.items():
     for _w in ('${CLAUDE', 'AskUserQuestion', '$ARGUMENTS', 'subagent'):
         if _w in _t:
