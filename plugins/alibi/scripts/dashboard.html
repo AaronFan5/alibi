@@ -1,56 +1,31 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Alibi · Project Runs</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..800&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:#fff;--paper:#f6f8fa;--ink:#1f2328;--mute:#59636e;--hair:#d1d9e0;--rule:#d1d9e0;--g:#1a7f37;--y:#9a6700;--r:#cf222e;--k:#818b98;--accent:#0969da}
-@media (prefers-color-scheme:dark){:root{--bg:#0d1117;--paper:#151b23;--ink:#e6edf3;--mute:#9198a1;--hair:#30363d;--rule:#3d444d;--g:#3fb950;--y:#d29922;--r:#f85149;--k:#6e7681;--accent:#4493f8}}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif}
-a{color:var(--accent)}
-.bar{background:var(--paper);border-bottom:1px solid var(--hair)}
-.barin{display:flex;align-items:center;gap:12px;height:52px;max-width:1080px;margin:0 auto;padding:0 24px}
-.brand{display:flex;align-items:center;gap:8px;color:var(--ink);text-decoration:none;font-weight:600;font-size:15px}
-.logo{width:20px;height:20px;color:var(--ink)}
-.crumb{color:var(--mute);font-size:14px;padding-left:12px;border-left:1px solid var(--hair)}
-.sp{flex:1}
-.wrap{max-width:1080px;margin:0 auto;padding:24px 24px 60px}
-h1{font-size:24px;font-weight:600;margin:0 0 4px}
-.sub{color:var(--mute);margin:0 0 16px}
-.sum,.stats{display:flex;gap:24px;margin:0 0 16px;color:var(--mute);font-size:13px}
-.sum div,.stats div{display:flex;gap:6px;align-items:baseline}
-.sum b,.stats b{color:var(--ink);font-weight:600;font-size:14px}
-.tools{display:flex;gap:8px;align-items:center;margin:0 0 12px;flex-wrap:wrap}
-.filters{display:flex;gap:0;margin:0 0 12px}
-.filters button{height:30px;padding:0 12px;border:1px solid var(--rule);background:var(--paper);color:var(--ink);font:500 13px inherit;font-family:inherit;cursor:pointer}
-.filters button:first-child{border-radius:6px 0 0 6px}.filters button:last-child{border-radius:0 6px 6px 0}.filters button+button{border-left:0}
-.filters button[aria-pressed=true]{background:var(--bg);font-weight:600;box-shadow:inset 0 -2px 0 var(--accent)}
-input{height:32px;background:var(--bg);color:var(--ink);border:1px solid var(--rule);border-radius:6px;padding:0 10px;font:14px inherit;font-family:inherit;width:100%}
-input:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:var(--accent)}
-.filter input{max-width:320px}
-button.primary,#go{height:32px;padding:0 14px;border:1px solid rgba(31,35,40,.15);border-radius:6px;background:var(--g);color:#fff;font:500 14px inherit;font-family:inherit;cursor:pointer}
-.card,.box{border:1px solid var(--hair);border-radius:6px;overflow:hidden}
-.set{padding:12px 14px;display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:10px;align-items:end;margin-bottom:16px;overflow:visible}
+:root{color-scheme:dark;--bg:#0a0a0b;--paper:#111113;--ink:#ededef;--mute:#8a8a90;--hair:#222226;--rule:#2c2c31;--g:#3fb950;--r:#f85149;--y:#d29922}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Geist,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1000px;margin:0 auto;padding:48px 28px 80px}
+h1{font-size:44px;font-weight:700;letter-spacing:-.04em;margin:0 0 6px;line-height:1.05}
+.sub{color:var(--mute);margin:0 0 28px}
+.card{border:1px solid var(--hair);background:var(--paper);border-radius:14px}
+.set{padding:16px;display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:10px;align-items:end;margin-bottom:24px}
 @media (max-width:760px){.set{grid-template-columns:1fr}}
-.lab{display:block;font-size:12px;font-weight:600;margin-bottom:4px}
+.lab{display:block;font:500 11px "Geist Mono",monospace;color:var(--mute);text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px}
+input{width:100%;background:#0d0d0f;color:var(--ink);border:1px solid var(--rule);border-radius:8px;padding:9px 10px;font:14px Geist,sans-serif}
+button{background:var(--ink);color:#0a0a0b;border:0;border-radius:8px;padding:10px 16px;font:600 14px Geist,sans-serif;cursor:pointer}
+.stats{display:flex;gap:28px;margin:0 0 18px;color:var(--mute);font-size:14px}.stats b{color:var(--ink);font-size:22px;display:block;font-weight:650}
 table{width:100%;border-collapse:collapse}
-th{text-align:left;font-size:12px;font-weight:600;color:var(--mute);padding:8px 14px;background:var(--paper);border-bottom:1px solid var(--hair)}
-td{padding:10px 14px;border-top:1px solid var(--hair);vertical-align:top}
-tbody tr:first-child td{border-top:0}
-tr.run{cursor:pointer}tr.run:hover td{background:var(--paper)}
-.v{display:inline-flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap}
-.v::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--k)}
-.v.ok::before,.v.OK::before{background:var(--g)}.v.risk::before,.v.AT::before{background:var(--r)}
-.v.risk,.v.AT{color:var(--r);font-weight:500}
-.t,.task{font-weight:600;color:var(--ink)}.f,.top{color:var(--mute);font-size:13px;margin-top:2px}
-a.task{text-decoration:none}a.task:hover{color:var(--accent);text-decoration:underline}
-.m,.mono{font:12px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--mute);white-space:nowrap}
-code{font:85% ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:rgba(129,139,152,.15);padding:.15em .4em;border-radius:6px}
-.msg,.empty{padding:24px;color:var(--mute);text-align:center}
-.del{height:24px;padding:0 8px;background:var(--paper);border:1px solid var(--rule);color:var(--mute);border-radius:6px;font:12px inherit;font-family:inherit;cursor:pointer}
-.del:hover{color:var(--r);border-color:var(--r)}
-.del.sure{color:#fff;background:var(--r);border-color:var(--r)}
-@media(max-width:700px){.hide-s{display:none}}
-</style></head><body><header class="bar"><div class="barin"><a class="brand" href="#"><svg class="logo" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0Zm0 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13Zm3.03 3.97a.75.75 0 0 1 0 1.06l-3.75 3.75a.75.75 0 0 1-1.06 0L4.47 8.53a.75.75 0 1 1 1.06-1.06l1.22 1.22 3.22-3.22a.75.75 0 0 1 1.06 0Z"/></svg><span>Alibi</span></a><span class="crumb">Project runs</span><span class="sp"></span></div></header><div class="wrap">
-<h1 id="h">Project Runs</h1><p class="sub">Runs saved for this project, newest first. Click one to open its review.</p>
+th{text-align:left;font:500 11px "Geist Mono",monospace;color:var(--mute);text-transform:uppercase;letter-spacing:.04em;padding:12px 14px;border-bottom:1px solid var(--hair)}
+td{padding:12px 14px;border-top:1px solid var(--hair);vertical-align:top}
+tr.run{cursor:pointer}.del{background:none;border:1px solid var(--hair);color:#9a9aa3;border-radius:6px;padding:3px 9px;font:12px inherit;cursor:pointer}.del:hover{color:#ff6b6b;border-color:#ff6b6b}.del.sure{color:#fff;background:#c0392b;border-color:#c0392b}tr.run:hover td{background:#16161a}
+.v{font:600 12px "Geist Mono",monospace;padding:3px 8px;border-radius:999px;white-space:nowrap}
+.ok{color:var(--g);background:#3fb95018}.risk{color:var(--r);background:#f8514918}.none{color:var(--mute);background:#ffffff10}
+.t{font-size:14.5px}.f{color:var(--mute);font-size:13px;margin-top:3px}
+.m{font:12.5px "Geist Mono",monospace;color:var(--mute);white-space:nowrap}
+.msg{padding:28px;color:var(--mute);text-align:center}
+.filter{display:flex;gap:8px;margin-bottom:12px}.filter input{max-width:320px}
+</style></head><body><div class="wrap">
+<h1 id="h">Project Runs</h1><p class="sub">Every agent run saved for this project, newest first. Click a run to open its review page.</p>
 <div class="card set" id="set">
 <div><span class="lab">Project URL</span><input id="url" placeholder="https://xxxx.supabase.co"></div>
 <div><span class="lab">Publishable key</span><input id="key" placeholder="sb_publishable_…"></div>
@@ -67,7 +42,7 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const saved=JSON.parse(localStorage.getItem('alibi-cloud')||'{}');
 for(const [k,id] of [['url','url'],['key','key'],['project_key','pk']])$(id).value=(PRE&&PRE[k])||saved[k]||'';
-if(PRE&&PRE.project)$('h').textContent=PRE.project;
+if(PRE&&PRE.project)$('h').textContent='Project Runs · '+PRE.project;
 if(PRE&&PRE.url)$('set').style.display='none';
 let RUNS=[];
 const S=()=>({url:$('url').value.trim().replace(/\/+$/,''),key:$('key').value.trim(),project_key:$('pk').value.trim()});

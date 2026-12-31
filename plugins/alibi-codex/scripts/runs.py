@@ -80,60 +80,62 @@ def project_runs(d):
 
 PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>__TITLE__</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..800&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:#fff;--paper:#f6f8fa;--ink:#1f2328;--mute:#59636e;--hair:#d1d9e0;--rule:#d1d9e0;--g:#1a7f37;--y:#9a6700;--r:#cf222e;--k:#818b98;--accent:#0969da}
-@media (prefers-color-scheme:dark){:root{--bg:#0d1117;--paper:#151b23;--ink:#e6edf3;--mute:#9198a1;--hair:#30363d;--rule:#3d444d;--g:#3fb950;--y:#d29922;--r:#f85149;--k:#6e7681;--accent:#4493f8}}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif}
-a{color:var(--accent)}
-.bar{background:var(--paper);border-bottom:1px solid var(--hair)}
-.barin{display:flex;align-items:center;gap:12px;height:52px;max-width:1080px;margin:0 auto;padding:0 24px}
-.brand{display:flex;align-items:center;gap:8px;color:var(--ink);text-decoration:none;font-weight:600;font-size:15px}
-.logo{width:20px;height:20px;color:var(--ink)}
-.crumb{color:var(--mute);font-size:14px;padding-left:12px;border-left:1px solid var(--hair)}
-.sp{flex:1}
-.wrap{max-width:1080px;margin:0 auto;padding:24px 24px 60px}
-h1{font-size:24px;font-weight:600;margin:0 0 4px}
-.sub{color:var(--mute);margin:0 0 16px}
-.sum,.stats{display:flex;gap:24px;margin:0 0 16px;color:var(--mute);font-size:13px}
-.sum div,.stats div{display:flex;gap:6px;align-items:baseline}
-.sum b,.stats b{color:var(--ink);font-weight:600;font-size:14px}
-.tools{display:flex;gap:8px;align-items:center;margin:0 0 12px;flex-wrap:wrap}
-.filters{display:flex;gap:0;margin:0 0 12px}
-.filters button{height:30px;padding:0 12px;border:1px solid var(--rule);background:var(--paper);color:var(--ink);font:500 13px inherit;font-family:inherit;cursor:pointer}
-.filters button:first-child{border-radius:6px 0 0 6px}.filters button:last-child{border-radius:0 6px 6px 0}.filters button+button{border-left:0}
-.filters button[aria-pressed=true]{background:var(--bg);font-weight:600;box-shadow:inset 0 -2px 0 var(--accent)}
-input{height:32px;background:var(--bg);color:var(--ink);border:1px solid var(--rule);border-radius:6px;padding:0 10px;font:14px inherit;font-family:inherit;width:100%}
-input:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:var(--accent)}
-.filter input{max-width:320px}
-button.primary,#go{height:32px;padding:0 14px;border:1px solid rgba(31,35,40,.15);border-radius:6px;background:var(--g);color:#fff;font:500 14px inherit;font-family:inherit;cursor:pointer}
-.card,.box{border:1px solid var(--hair);border-radius:6px;overflow:hidden}
-.set{padding:12px 14px;display:grid;grid-template-columns:1fr 1fr 1fr auto;gap:10px;align-items:end;margin-bottom:16px;overflow:visible}
-@media (max-width:760px){.set{grid-template-columns:1fr}}
-.lab{display:block;font-size:12px;font-weight:600;margin-bottom:4px}
+:root{--bg:#f3f2ee;--paper:#fff;--ink:#111;--mute:#6b6a65;--hair:#d9d7cf;--g:#1f7a4d;--y:#e0a100;--r:#c8102e;--k:#8b8a85}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Geist,sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:40px 28px}
+h1{font-weight:900;font-stretch:70%;font-size:64px;line-height:.95;margin:16px 0 12px;text-transform:uppercase}
+.sum{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1.5px solid var(--ink);border-bottom:1.5px solid var(--ink);margin:24px 0 30px}
+.sum div{padding:14px 16px 14px 0}.sum div+div{padding-left:16px;border-left:1px solid var(--hair)}
+.sum b{display:block;font-weight:800;font-stretch:75%;font-size:36px;line-height:1}.sum span{color:var(--mute);font-size:13px}
+.filters{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.filters button{border:1.5px solid var(--ink);background:none;padding:6px 12px;font:500 13px Geist;cursor:pointer;color:var(--ink)}
+.filters button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 table{width:100%;border-collapse:collapse}
-th{text-align:left;font-size:12px;font-weight:600;color:var(--mute);padding:8px 14px;background:var(--paper);border-bottom:1px solid var(--hair)}
-td{padding:10px 14px;border-top:1px solid var(--hair);vertical-align:top}
-tbody tr:first-child td{border-top:0}
-tr.run{cursor:pointer}tr.run:hover td{background:var(--paper)}
-.v{display:inline-flex;align-items:center;gap:6px;font-size:13px;white-space:nowrap}
-.v::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--k)}
-.v.ok::before,.v.OK::before{background:var(--g)}.v.risk::before,.v.AT::before{background:var(--r)}
-.v.risk,.v.AT{color:var(--r);font-weight:500}
-.t,.task{font-weight:600;color:var(--ink)}.f,.top{color:var(--mute);font-size:13px;margin-top:2px}
-a.task{text-decoration:none}a.task:hover{color:var(--accent);text-decoration:underline}
-.m,.mono{font:12px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--mute);white-space:nowrap}
-code{font:85% ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:rgba(129,139,152,.15);padding:.15em .4em;border-radius:6px}
-.msg,.empty{padding:24px;color:var(--mute);text-align:center}
-.del{height:24px;padding:0 8px;background:var(--paper);border:1px solid var(--rule);color:var(--mute);border-radius:6px;font:12px inherit;font-family:inherit;cursor:pointer}
-.del:hover{color:var(--r);border-color:var(--r)}
-.del.sure{color:#fff;background:var(--r);border-color:var(--r)}
-@media(max-width:700px){.hide-s{display:none}}
-</style></head><body><header class="bar"><div class="barin"><a class="brand" href="#"><svg class="logo" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0Zm0 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13Zm3.03 3.97a.75.75 0 0 1 0 1.06l-3.75 3.75a.75.75 0 0 1-1.06 0L4.47 8.53a.75.75 0 1 1 1.06-1.06l1.22 1.22 3.22-3.22a.75.75 0 0 1 1.06 0Z"/></svg><span>Alibi</span></a><span class="crumb">Past runs</span><span class="sp"></span></div></header><div class="wrap">
-<h1>__H1__</h1><p class="sub">__SUB__</p>
+th{font:600 11px "Geist Mono",monospace;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);text-align:left;padding:8px 10px 8px 0;border-bottom:1.5px solid var(--ink)}
+td{padding:14px 10px 14px 0;border-bottom:1px solid var(--hair);vertical-align:top}
+tr.run{cursor:pointer}tr.run:hover td{background:#ebe9e2}
+.v{display:inline-block;font:600 12px "Geist Mono",monospace;padding:3px 8px;color:#fff;white-space:nowrap}
+.v.OK{background:var(--g)}.v.AT{background:var(--r)}.v.NO{background:var(--k)}
+.task{font-weight:600}.top{color:var(--mute);font-size:13.5px;margin-top:3px}
+.mono{font:12px "Geist Mono",monospace;color:var(--mute);white-space:nowrap}
+code{font:.9em "Geist Mono",monospace;background:rgba(127,127,127,.16);padding:.05em .35em}
+a{color:inherit}.empty{color:var(--mute);padding:30px 0}
+@media(max-width:700px){.sum{grid-template-columns:repeat(2,minmax(0,1fr))}.hide-s{display:none}h1{font-size:44px}}
+
+:root{color-scheme:dark;--bg:#0a0a0b;--paper:#111113;--ink:#ededef;--mute:#8a8a90;--hair:#222226;--rule:#2c2c31;--g:#3fb950;--y:#d9a520;--r:#f85149;--k:#6e6e75}
+body{font:15px/1.55 Geist,system-ui,sans-serif;letter-spacing:-.005em;-webkit-font-smoothing:antialiased;background:var(--bg);color:var(--ink)}
+.bar{position:sticky;top:0;z-index:5;background:rgba(10,10,11,.72);backdrop-filter:saturate(1.4) blur(14px);-webkit-backdrop-filter:saturate(1.4) blur(14px);border-bottom:1px solid var(--hair)}
+.barin{display:flex;align-items:center;gap:14px;height:58px;max-width:1180px;margin:0 auto;padding:0 28px}
+.brand{display:flex;align-items:center;gap:10px;color:var(--ink);text-decoration:none;font-weight:600;font-size:17px;letter-spacing:-.02em}
+.logo{width:26px;height:26px;color:var(--ink);overflow:visible}
+.logo .glow{opacity:.12;animation:pulse 4s ease-in-out infinite;transform-origin:16px 16px}
+.logo .r1{transform-origin:16px 16px;animation:spin 14s linear infinite}.logo .r2{transform-origin:16px 16px;animation:spin 9s linear infinite reverse}.logo .r3{transform-origin:16px 16px;animation:spin 6s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}@keyframes pulse{50%{opacity:.32;transform:scale(1.12)}}
+@media (prefers-reduced-motion:reduce){.logo *{animation:none!important}}
+.crumb{color:var(--mute);font:13px "Geist Mono",monospace;padding-left:14px;border-left:1px solid var(--hair)}
+.sp{flex:1}
+h1{font-weight:600!important;font-stretch:100%!important;letter-spacing:-.04em!important;text-transform:none!important;line-height:1.02!important}
+code{background:#ffffff12!important;border:1px solid #ffffff14;border-radius:5px}
+
+.wrap{max-width:1180px!important;padding:48px 28px!important}
+h1{font-size:56px!important;margin:8px 0 10px!important}
+.sum{border:1px solid var(--hair)!important;border-radius:14px;background:var(--paper);overflow:hidden}
+.sum div{padding:18px 20px!important}.sum b{font-weight:600!important;font-stretch:100%!important;font-size:30px!important}
+.filters button{border:1px solid var(--rule)!important;border-radius:999px;color:var(--mute)!important;font:500 13.5px Geist,sans-serif!important}
+.filters button[aria-pressed=true]{background:var(--ink)!important;color:#0a0a0b!important;border-color:var(--ink)!important}
+th{border-bottom:1px solid var(--rule)!important;color:var(--mute)!important}td{border-bottom:1px solid var(--hair)!important}
+tr.run:hover td{background:#151518!important}
+.v{border-radius:999px;font:500 12px Geist,sans-serif!important;padding:3px 10px!important;border:1px solid}
+.v.OK{background:#3fb9501a!important;color:var(--g)!important;border-color:#3fb95055}.v.AT{background:var(--r)!important;color:#fff!important;border-color:var(--r)!important;font-weight:600!important}
+h1{font-weight:700!important;letter-spacing:-.045em!important}.v.NO{background:none!important;color:var(--mute)!important;border-color:var(--rule)}
+.top{color:var(--mute)!important}
+</style></head><body><header class="bar"><div class="barin"><a class="brand" href="#"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><defs><radialGradient id="lg" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs><circle class="glow" cx="16" cy="16" r="15" fill="url(#lg)"/><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.6"><circle class="r1" cx="16" cy="16" r="13" stroke-dasharray="58 24"/><circle class="r2" cx="16" cy="16" r="9" stroke-dasharray="36 21"/><circle class="r3" cx="16" cy="16" r="5" stroke-dasharray="20 11"/></g><circle cx="16" cy="16" r="1.7" fill="currentColor"/></svg><span>Alibi</span></a><span class="crumb">past runs</span><span class="sp"></span></div></header><div class="wrap">
+<h1>__H1__</h1><p style="color:var(--mute);margin:0">__SUB__</p>
 <div class="sum" id="sum"></div>
-<div class="filters"><button data-f="all" aria-pressed="true">All</button><button data-f="AT RISK" aria-pressed="false">At risk</button><button data-f="OK" aria-pressed="false">OK</button></div>
-<div class="box"><table><thead><tr><th>Verdict</th><th>Task</th>__PROJTH__<th class="hide-s">Goals</th><th class="hide-s">When</th></tr></thead><tbody id="rows"></tbody></table></div>
+<div class="filters"><button data-f="all" aria-pressed="true">All</button><button data-f="AT RISK" aria-pressed="false">At Risk</button><button data-f="OK" aria-pressed="false">OK</button></div>
+<table><thead><tr><th>Verdict</th><th>Task</th>__PROJTH__<th class="hide-s">Goals</th><th class="hide-s">When</th></tr></thead><tbody id="rows"></tbody></table>
 </div>
 <script id="data" type="application/json">__DATA__</script>
 <script>
@@ -144,7 +146,7 @@ const risk=R.filter(r=>r.verdict==='AT RISK').length,ok=R.filter(r=>r.verdict===
 const g=R.reduce((a,r)=>[a[0]+r.goals_ok,a[1]+r.goals_total],[0,0]);
 document.getElementById('sum').innerHTML=[[R.length,'runs'],[risk,'at risk'],[ok,'OK'],[g[1]?Math.round(100*g[0]/g[1])+'%':'-','goals shown working']].map(([b,t])=>`<div><b>${b}</b><span>${t}</span></div>`).join('');
 function draw(f){const rows=R.filter(r=>f==='all'||r.verdict===f);
- document.getElementById('rows').innerHTML=rows.length?rows.map(r=>`<tr class="run" data-href="${esc(r.page)}"><td><span class="v ${esc(r.verdict.split(' ')[0])}">${r.verdict==='AT RISK'?'At risk':esc(r.verdict)}</span></td><td><a class="task" href="${esc(r.page)}">${md(r.task||'(no task text)')}</a>${r.top?`<div class="top">${md(r.top)}</div>`:''}</td>${ALL?`<td class="mono">${esc((r.project||'').split('/').pop())}</td>`:''}<td class="mono hide-s">${r.goals_total?r.goals_ok+'/'+r.goals_total:'-'}${r.red_flags?` · ${r.red_flags} red`:''}</td><td class="mono hide-s">${esc(r.finished||'')}</td></tr>`).join(''):`<tr><td colspan="5" class="empty">No runs here yet.</td></tr>`;
+ document.getElementById('rows').innerHTML=rows.length?rows.map(r=>`<tr class="run" data-href="${esc(r.page)}"><td><span class="v ${esc(r.verdict.split(' ')[0])}">${r.verdict==='AT RISK'?'At Risk':esc(r.verdict)}</span></td><td><a class="task" href="${esc(r.page)}">${md(r.task||'(no task text)')}</a>${r.top?`<div class="top">${md(r.top)}</div>`:''}</td>${ALL?`<td class="mono">${esc((r.project||'').split('/').pop())}</td>`:''}<td class="mono hide-s">${r.goals_total?r.goals_ok+'/'+r.goals_total:'-'}${r.red_flags?` · ${r.red_flags} red`:''}</td><td class="mono hide-s">${esc(r.finished||'')}</td></tr>`).join(''):`<tr><td colspan="5" class="empty">No runs here yet.</td></tr>`;
  document.querySelectorAll('tr.run').forEach(t=>t.addEventListener('click',e=>{if(e.target.tagName!=='A')location.href=t.dataset.href}))}
 document.querySelectorAll('.filters button').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.filters button').forEach(x=>x.setAttribute('aria-pressed',x===b));draw(b.dataset.f)}));
 draw('all');
