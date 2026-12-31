@@ -41,7 +41,8 @@ class Project:
     def env(self, path_extra=True, **kw):
         e = {k: v for k, v in os.environ.items() if k not in ("CLAUDE_PROJECT_DIR",)}
         e["CODEX_HOME"] = self.codex_home
-        e["HOME"] = self.tmp
+        e["HOME"] = e["USERPROFILE"] = self.tmp  # Windows reads USERPROFILE, not HOME, for ~
+        e.pop("HOMEDRIVE", None); e.pop("HOMEPATH", None)
         # Only our fake CLIs plus the basics, so a real claude/codex on the machine can't leak in.
         base = [os.path.dirname(shutil.which("git")), os.path.dirname(PY), "/usr/bin", "/bin"]
         base = [d for d in base if not any(os.path.exists(os.path.join(d, c)) for c in ("claude", "codex"))]
