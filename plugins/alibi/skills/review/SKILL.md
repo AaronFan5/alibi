@@ -3,6 +3,8 @@ name: review
 description: Build the Alibi review page for the current run - a map of what the agent did, checked by the user's reviewer panel against the goals and answers, with red flags. Use after a /alibi:start run finishes, or when the user runs /alibi:review [--deep|--lite].
 ---
 
+**Python:** the commands below start with `python3`. Where that command does not work (usual on Windows, where `python3` may only open the Microsoft Store), use `python` instead: check once with `python3 --version` and use whichever works for every command. If neither works, tell the user Alibi needs Python 3 (on Windows, install it from python.org and tick "Add python.exe to PATH") and stop.
+
 # Alibi review
 
 1. Stop recording: `rm -f .alibi/active`

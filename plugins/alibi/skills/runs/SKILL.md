@@ -4,6 +4,8 @@ description: Show past Alibi runs, red or green, so the user can scan a week of 
 argument-hint: "[all|cloud|share|join KEY]"
 ---
 
+**Python:** the commands below start with `python3`. Where that command does not work (usual on Windows, where `python3` may only open the Microsoft Store), use `python` instead: check once with `python3 --version` and use whichever works for every command. If neither works, tell the user Alibi needs Python 3 (on Windows, install it from python.org and tick "Add python.exe to PATH") and stop.
+
 # Past Alibi runs
 
 - If the user asked for `cloud` (this project's Project Runs page): run `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/cloud.py" dashboard .alibi`. It opens a page listing every run saved for this project and prints its path; give the path. If it says cloud saving is not set up, tell the user to turn it on in the Alibi settings (`/alibi:config` in Claude Code, `$alibi-config` in Codex), under Project Runs, and stop.

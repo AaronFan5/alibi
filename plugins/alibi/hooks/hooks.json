@@ -1,7 +1,14 @@
 {
   "hooks": {
     "PostToolUse": [
-      { "hooks": [ { "type": "command", "command": "python3 \"${CLAUDE_PLUGIN_ROOT}\"/scripts/log_step.py" } ] }
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "P=python3; $P -c \"\" 2>/dev/null || P=python; $P \"${CLAUDE_PLUGIN_ROOT}/scripts/log_step.py\""
+          }
+        ]
+      }
     ]
   }
 }

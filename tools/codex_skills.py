@@ -11,6 +11,7 @@ P = '''
 **Python:** the commands below start with `python3`. Where that command does not exist (usual on Windows), use `python` instead, or `py -3`: check once with `--version` and use the one that works for every command. If none works, tell the user Alibi needs Python 3 (on Windows, install it from python.org and tick "Add python.exe to PATH") and stop. Every step is a single Python command, so it works the same in PowerShell, cmd, bash or zsh.
 '''
 def common(body, name):
+    body = __import__('re').sub(r'\*\*Python:\*\* the commands below start with `python3`\. Where that command does not work.*?and stop\.\n\n', '', body, count=1, flags=__import__('re').S)  # Codex skills get their own Python note
     body = body.replace('python3 "${CLAUDE_PLUGIN_ROOT}/scripts/', 'python3 "<PLUGIN>/scripts/')
     body = body.replace('`M="python3 ${CLAUDE_PLUGIN_ROOT}/scripts/mapnote.py"`:', '`python3 "<PLUGIN>/scripts/mapnote.py"` (written `$M` below):')
     body = body.replace('`alibi:review`', '`alibi-review`').replace('alibi:review', 'alibi-review').replace('`alibi:start`', '`alibi-start`')
