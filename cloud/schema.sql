@@ -77,9 +77,21 @@ language sql stable security definer set search_path = public as $$
   where length(alibi_get_run.project_key) >= 24 and r.project_key = alibi_get_run.project_key and r.id = run_id
 $$;
 
+-- Delete one run. Needs the project's key, like reading it.
+create or replace function public.alibi_delete_run(project_key text, run_id uuid)
+returns int
+language sql volatile security definer set search_path = public as $$
+  with d as (delete from runs r
+    where length(alibi_delete_run.project_key) >= 24 and r.project_key = alibi_delete_run.project_key and r.id = run_id
+    returning 1)
+  select count(*)::int from d
+$$;
+
 revoke all on function public.alibi_add_run(jsonb) from public;
 revoke all on function public.alibi_list_runs(text, int) from public;
 revoke all on function public.alibi_get_run(text, uuid) from public;
+revoke all on function public.alibi_delete_run(text, uuid) from public;
 grant execute on function public.alibi_add_run(jsonb) to anon, authenticated;
 grant execute on function public.alibi_list_runs(text, int) to anon, authenticated;
 grant execute on function public.alibi_get_run(text, uuid) to anon, authenticated;
+grant execute on function public.alibi_delete_run(text, uuid) to anon, authenticated;
