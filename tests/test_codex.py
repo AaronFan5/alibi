@@ -105,17 +105,16 @@ class TestSync(unittest.TestCase):
 
     def test_claude_start_clears_codex_markers(self):
         t = open(os.path.join(CLAUDE_PLUGIN, "skills", "start", "SKILL.md")).read()
-        line = next(l for l in t.splitlines() if "touch .alibi/active" in l)
-        for f in (".alibi/host", ".alibi/started_at", ".alibi/hook_seen", ".alibi/codex_log_upto"):
-            self.assertIn(f, line.split("touch .alibi/active")[0])
+        line = next(l for l in t.splitlines() if 'scripts/run.py" begin' in l)
+        self.assertNotIn("--host", line)  # a Claude run, so any Codex marker is cleared
+        for f in ("host", "started_at", "hook_seen", "codex_log_upto"):
+            self.assertIn(f, open(os.path.join(CLAUDE_PLUGIN, "scripts", "run.py")).read())
 
     def test_stale_host_cleared_by_claude_reset(self):
         p = Project()
         try:
             p.start_run()  # a Codex run: host says codex
-            t = open(os.path.join(CLAUDE_PLUGIN, "skills", "start", "SKILL.md")).read()
-            cmd = next(l for l in t.splitlines() if "touch .alibi/active" in l).strip().strip("`")
-            r = run(["bash", "-c", cmd], cwd=p.proj, env=p.env())
+            r = run([PY, os.path.join(CLAUDE_PLUGIN, "scripts", "run.py"), "begin", p.alibi], cwd=p.proj, env=p.env())
             self.assertEqual(r.returncode, 0, r.stderr)
             r = run([PY, os.path.join(CLAUDE_PLUGIN, "scripts", "panel.py"), "plan", p.alibi], env=p.env())
             self.assertEqual(json.loads(r.stdout.splitlines()[0])["kind"], "claude")

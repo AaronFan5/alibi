@@ -15,7 +15,7 @@ import json, os, shutil, subprocess, sys, threading, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 RUN_FILES = ["run.jsonl", "review.json", "map.jsonl", "patch.diff", "status.txt", "brief.json", "review.html",
-             "host", "started_at", "hook_seen", "codex_log_upto"]
+             "host", "started_at", "hook_seen", "codex_log_upto", "base"]
 
 
 def touch(p):
@@ -28,9 +28,10 @@ def write(p, text):
         f.write(text)
 
 
-def git(proj, *a):
+def git(proj, *a, env=None):
     try:
-        r = subprocess.run(["git", *a], cwd=proj, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        r = subprocess.run(["git", *a], cwd=proj, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                           env=env)
         return r.returncode, r.stdout
     except FileNotFoundError:
         return 127, ""
@@ -52,6 +53,27 @@ def exclude(proj):
         pass
 
 
+def snapshot(proj):
+    """Store the working tree as it is right now (tracked, changed and new files, minus ignored ones)
+    as a git tree, without touching the user's index or making a commit. Returns the tree id or ''."""
+    import tempfile
+    fd, idx = tempfile.mkstemp(prefix="alibi-index-")
+    os.close(fd)
+    os.remove(idx)
+    env = dict(os.environ, GIT_INDEX_FILE=idx)
+    try:
+        if git(proj, "rev-parse", "--verify", "-q", "HEAD")[0] == 0:
+            git(proj, "read-tree", "HEAD", env=env)
+        git(proj, "add", "-A", "--", ".", env=env)  # .alibi/ is left out of the diff later
+        code, out = git(proj, "write-tree", env=env)
+        return out.strip() if code == 0 else ""
+    finally:
+        try:
+            os.remove(idx)
+        except OSError:
+            pass
+
+
 def begin(d, host):
     os.makedirs(d, exist_ok=True)
     shutil.rmtree(os.path.join(d, "reviews"), ignore_errors=True)
@@ -64,7 +86,12 @@ def begin(d, host):
     if host != "claude":
         write(os.path.join(d, "host"), host + "\n")
     write(os.path.join(d, "started_at"), str(int(time.time())) + "\n")
-    exclude(os.path.dirname(os.path.abspath(d)))
+    proj = os.path.dirname(os.path.abspath(d))
+    exclude(proj)
+    # Remember the files as they are now, so edits made before the run aren't blamed on the agent.
+    base = snapshot(proj)
+    if base:
+        write(os.path.join(d, "base"), base + "\n")
     print(f"Alibi run started in {d} (recording steps).")
 
 
@@ -88,7 +115,13 @@ def stop(d):
 
 def diff(d):
     proj = os.path.dirname(os.path.abspath(d))
-    _, patch = git(proj, "diff", "HEAD", "--", ".", ":(exclude).alibi")
+    base = open(os.path.join(d, "base")).read().strip() if os.path.exists(os.path.join(d, "base")) else ""
+    now = snapshot(proj) if base else ""
+    if base and now:
+        # Only what changed during the run, including new files.
+        _, patch = git(proj, "diff", base, now, "--", ".", ":(exclude).alibi")
+    else:
+        _, patch = git(proj, "diff", "HEAD", "--", ".", ":(exclude).alibi")
     _, status = git(proj, "status", "--short", "--", ".", ":(exclude).alibi")
     write(os.path.join(d, "patch.diff"), patch)
     write(os.path.join(d, "status.txt"), status)

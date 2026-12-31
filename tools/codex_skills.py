@@ -44,7 +44,7 @@ b = b.replace('# Alibi review\n', '# Alibi review (Codex)\n' + P.format(name='al
 old12 = b[b.index('1. Stop recording'):b.index('3. Run the reviewer panel.')]
 b = b.replace(old12, '''1. Stop recording, and fill in the steps from Codex's own session log if the step hook did not record them:
    `python3 "<PLUGIN>/scripts/run.py" stop .alibi`
-2. Save the change set (tracked changes go in `.alibi/patch.diff`; new untracked files are listed in `.alibi/status.txt`):
+2. Save the change set, which is only what changed since the run started, new files included (in `.alibi/patch.diff`):
    `python3 "<PLUGIN>/scripts/run.py" diff .alibi`
 ''')
 old3 = b[b.index('3. Run the reviewer panel.'):b.index('4. Render the page')]

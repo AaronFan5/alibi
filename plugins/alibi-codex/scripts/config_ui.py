@@ -45,55 +45,58 @@ def load(project=None):
 
 PAGE = r"""<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Alibi settings</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..800&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--bg:#0a0a0b;--paper:#111113;--ink:#ededef;--mute:#8a8a90;--hair:#222226;--rule:#2c2c31;--g:#3fb950;--r:#f85149}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Geist,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
-.bar{position:sticky;top:0;background:rgba(10,10,11,.72);backdrop-filter:blur(14px);border-bottom:1px solid var(--hair)}
-.barin{display:flex;align-items:center;gap:14px;height:58px;max-width:860px;margin:0 auto;padding:0 28px}
-.brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:17px;letter-spacing:-.02em}
-.logo{width:26px;height:26px}.logo .r1,.logo .r2,.logo .r3{transform-origin:16px 16px}.logo .r1{animation:spin 14s linear infinite}.logo .r2{animation:spin 9s linear infinite reverse}.logo .r3{animation:spin 6s linear infinite}
-@keyframes spin{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){.logo *{animation:none!important}}
-.crumb{color:var(--mute);font:13px "Geist Mono",monospace;padding-left:14px;border-left:1px solid var(--hair)}
-.wrap{max-width:860px;margin:0 auto;padding:48px 28px 80px}
-h1{font-size:56px;font-weight:700;letter-spacing:-.045em;margin:0 0 8px;line-height:1}
-.sub{color:var(--mute);margin:0 0 36px}
-h2{font-size:20px;font-weight:700;letter-spacing:-.02em;margin:40px 0 6px}
-.hint{color:var(--mute);font-size:14px;margin:0 0 14px}
-.card{border:1px solid var(--hair);background:var(--paper);border-radius:14px}
-.row{display:grid;grid-template-columns:28px minmax(0,1fr) minmax(0,1.3fr) minmax(0,.9fr) 36px;gap:12px;align-items:start;padding:14px 16px;border-top:1px solid var(--hair)}
-.row>.n,.row>.x{margin-top:8px}
-.cell{display:flex;flex-direction:column;gap:6px;min-width:0}
-.lab{font:500 11px "Geist Mono",monospace;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
-.sm{font-size:12.5px;color:var(--mute)}
-@media (max-width:640px){.row{grid-template-columns:22px 1fr 32px}.row>.cell{grid-column:2}.row>.x{grid-column:3;grid-row:1}}
+:root{color-scheme:light dark;--bg:#fff;--paper:#f6f8fa;--ink:#1f2328;--mute:#59636e;--hair:#d1d9e0;--rule:#d1d9e0;--g:#1a7f37;--r:#cf222e;--accent:#0969da}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1117;--paper:#151b23;--ink:#e6edf3;--mute:#9198a1;--hair:#30363d;--rule:#3d444d;--g:#3fb950;--r:#f85149;--accent:#4493f8}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans",Helvetica,Arial,sans-serif}
+a{color:var(--accent)}
+.bar{background:var(--paper);border-bottom:1px solid var(--hair)}
+.barin{display:flex;align-items:center;gap:12px;height:52px;max-width:820px;margin:0 auto;padding:0 24px}
+.brand{display:flex;align-items:center;gap:8px;font-weight:600;font-size:15px}
+.logo{width:20px;height:20px}
+.crumb{color:var(--mute);font-size:14px;padding-left:12px;border-left:1px solid var(--hair)}
+.wrap{max-width:820px;margin:0 auto;padding:24px 24px 60px}
+h1{font-size:24px;font-weight:600;margin:0 0 4px}
+.sub{color:var(--mute);margin:0 0 8px}
+h2{font-size:16px;font-weight:600;margin:28px 0 4px;padding-top:20px;border-top:1px solid var(--hair)}
+.hint{color:var(--mute);margin:0 0 12px}
+.card{border:1px solid var(--hair);border-radius:6px}
+.row{display:grid;grid-template-columns:24px minmax(0,1fr) minmax(0,1.3fr) minmax(0,.9fr) 32px;gap:10px;align-items:start;padding:10px 14px;border-top:1px solid var(--hair)}
 .row:first-child{border-top:0}
-.n{font:500 12px "Geist Mono",monospace;color:var(--mute)}
-select,input{width:100%;background:#0d0d0f;color:var(--ink);border:1px solid var(--rule);border-radius:8px;padding:9px 10px;font:14px Geist,sans-serif}
-select:focus,input:focus{outline:2px solid #ededef55;outline-offset:1px}
-.x{width:32px;height:32px;border-radius:8px;border:1px solid var(--rule);background:none;color:var(--mute);font-size:18px;cursor:pointer}
+.row>.n,.row>.x{margin-top:22px}
+.cell{display:flex;flex-direction:column;gap:4px;min-width:0}
+.lab{font-size:12px;font-weight:600}
+.sm{font-size:12px;color:var(--mute)}
+@media (max-width:640px){.row{grid-template-columns:22px 1fr 32px}.row>.cell{grid-column:2}.row>.x{grid-column:3;grid-row:1}}
+.n{font:12px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--mute)}
+select,input{width:100%;height:32px;background:var(--bg);color:var(--ink);border:1px solid var(--rule);border-radius:6px;padding:0 10px;font:14px inherit;font-family:inherit}
+select:focus,input:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:var(--accent)}
+.x{width:28px;height:28px;border-radius:6px;border:1px solid var(--rule);background:var(--paper);color:var(--mute);font-size:16px;line-height:1;cursor:pointer}
 .x:hover{color:var(--r);border-color:var(--r)}
-.add{margin-top:12px;border:1px dashed var(--rule);background:none;color:var(--ink);border-radius:10px;padding:10px 14px;font:500 14px Geist,sans-serif;cursor:pointer;width:100%}
-.add:hover{border-color:var(--ink)}
-.opts{display:flex;gap:8px;flex-wrap:wrap}
-.opt{border:1px solid var(--rule);border-radius:999px;padding:7px 14px;cursor:pointer;color:var(--mute);font-size:14px;background:none}
-.opt[aria-pressed=true]{background:var(--ink);color:#0a0a0b;border-color:var(--ink)}
-.note{font-size:13.5px;color:var(--mute);margin-top:8px}
-.note code,.hint code{font:12.5px "Geist Mono",monospace;background:#ffffff12;border:1px solid #ffffff14;border-radius:5px;padding:1px 5px;color:var(--ink)}
-.foot{display:flex;gap:12px;align-items:center;margin-top:40px}
-.save{background:var(--ink);color:#0a0a0b;border:0;border-radius:10px;padding:12px 22px;font:600 15px Geist,sans-serif;cursor:pointer}
-.status{color:var(--g);font-size:14px}
-.cl{padding:16px;display:flex;flex-direction:column;gap:14px}
-.chk{display:flex;gap:10px;align-items:center;font-size:15px;cursor:pointer}.chk input{width:auto}
+.add{margin-top:8px;height:32px;border:1px solid var(--rule);background:var(--paper);color:var(--ink);border-radius:6px;padding:0 12px;font:500 14px inherit;font-family:inherit;cursor:pointer}
+.add:hover{background:var(--hair)}
+.opts{display:flex;gap:0;flex-wrap:wrap}
+.opt{height:30px;border:1px solid var(--rule);padding:0 12px;cursor:pointer;color:var(--ink);font:13px inherit;font-family:inherit;background:var(--paper)}
+#rule .opt:first-child{border-radius:6px 0 0 6px}#rule .opt:last-child{border-radius:0 6px 6px 0}#rule .opt+.opt{border-left:0}
+.opt[aria-pressed=true]{background:var(--bg);font-weight:600;box-shadow:inset 0 -2px 0 var(--accent)}
+.pair .opt{border-radius:6px}
+.note{color:var(--mute);margin-top:8px}
+code{font:85% ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:rgba(129,139,152,.15);border-radius:6px;padding:.15em .4em;color:var(--ink)}
+.foot{display:flex;gap:12px;align-items:center;margin-top:28px;padding-top:16px;border-top:1px solid var(--hair)}
+.save{height:32px;background:var(--g);color:#fff;border:1px solid rgba(31,35,40,.15);border-radius:6px;padding:0 16px;font:500 14px inherit;font-family:inherit;cursor:pointer}
+.status{color:var(--g)}
+.cl{padding:12px 14px;display:flex;flex-direction:column;gap:12px}
+.chk{display:flex;gap:8px;align-items:center;cursor:pointer;font-weight:500}.chk input{width:auto;height:auto}
 .pair{display:flex;gap:10px;align-items:center}.pair input{flex:1}
-.hint a,.note a{color:var(--ink)}
-.cost{font:500 13px "Geist Mono",monospace;color:var(--mute);margin-left:auto}
+.cost{font-size:12px;color:var(--mute);margin-left:auto}
+details summary{color:var(--accent)}
 </style></head><body>
-<header class="bar"><div class="barin"><div class="brand"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.6"><circle class="r1" cx="16" cy="16" r="13" stroke-dasharray="58 24"/><circle class="r2" cx="16" cy="16" r="9" stroke-dasharray="36 21"/><circle class="r3" cx="16" cy="16" r="5" stroke-dasharray="20 11"/></g><circle cx="16" cy="16" r="1.7" fill="currentColor"/></svg>Alibi</div><span class="crumb">settings</span></div></header>
+<header class="bar"><div class="barin"><div class="brand"><svg class="logo" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0Zm0 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13Zm3.03 3.97a.75.75 0 0 1 0 1.06l-3.75 3.75a.75.75 0 0 1-1.06 0L4.47 8.53a.75.75 0 1 1 1.06-1.06l1.22 1.22 3.22-3.22a.75.75 0 0 1 1.06 0Z"/></svg>Alibi</div><span class="crumb">Settings</span></div></header>
 <div class="wrap">
 <h1>Settings</h1><p class="sub" id="scope"></p>
 
-<h2>Agent Model</h2>
+<h2>Agent model</h2>
 <p class="hint">The model doing the work is chosen in Claude Code or Codex with <code>/model</code>. Alibi can't change it, but it reviews any model's work.</p>
 
 <h2>Reviewers</h2>
@@ -103,11 +106,11 @@ select:focus,input:focus{outline:2px solid #ededef55;outline-offset:1px}
 <p class="note">Pick the company, then one of its models. <b>Default</b> lets that tool choose, which always works with your plan. <b>Strength</b> is how hard the reviewer thinks: higher catches more but takes longer and uses more of your plan.</p>
 <p class="note">OpenAI and Google reviewers run through their own command-line tool on your computer, using your account with them. Install it first: Codex <code>npm i -g @openai/codex</code>, Google <a href="https://antigravity.google/docs/cli" target="_blank">Antigravity CLI</a> (<code>agy</code>, sign in once by running <code>agy</code>). Alibi never handles API keys. Inside Codex, Claude reviewers run through the <code>claude</code> command.</p>
 
-<h2>Combined Verdict</h2>
+<h2>Combined verdict</h2>
 <p class="hint">How the reviewers' verdicts become one.</p>
 <div class="opts" id="rule"></div>
 
-<h2>Project Runs</h2>
+<h2>Project runs</h2>
 <p class="hint">Off by default. When it's on, every review is also saved to Alibi's cloud, and each of your projects gets its own private Project Runs page listing every run (<code>/alibi:runs cloud</code>). Runs always stay on this computer too.</p>
 <div class="card cl">
 <label class="chk"><input type="checkbox" id="cl_on"> Save every review to the cloud</label>

@@ -12,7 +12,7 @@ description: Build the Alibi review page for the current Codex run: a map of wha
 
 1. Stop recording, and fill in the steps from Codex's own session log if the step hook did not record them:
    `python3 "<PLUGIN>/scripts/run.py" stop .alibi`
-2. Save the change set (tracked changes go in `.alibi/patch.diff`; new untracked files are listed in `.alibi/status.txt`):
+2. Save the change set, which is only what changed since the run started, new files included (in `.alibi/patch.diff`):
    `python3 "<PLUGIN>/scripts/run.py" diff .alibi`
 3. Run the reviewer panel from the user's settings (`$alibi-config`). One command starts every reviewer at once, waits for all of them, and merges their verdicts into `.alibi/review.json`:
    `python3 "<PLUGIN>/scripts/run.py" panel .alibi --host codex` (add `--deep` or `--lite` if the user said so).

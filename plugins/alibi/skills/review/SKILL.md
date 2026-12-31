@@ -7,8 +7,9 @@ description: Build the Alibi review page for the current run - a map of what the
 
 # Alibi review
 
-1. Stop recording: `rm -f .alibi/active`
-2. Save the change set: `git diff HEAD -- . ':(exclude).alibi' > .alibi/patch.diff 2>/dev/null; git status --short -- . ':(exclude).alibi' > .alibi/status.txt 2>/dev/null` (include untracked files with `git add -N . && git diff HEAD -- . ':(exclude).alibi' > .alibi/patch.diff` only if the user's repo is fine with intent-to-add; otherwise list them from status.txt).
+1. Stop recording: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/run.py" stop .alibi`
+2. Save the change set, which is only what changed since the run started, new files included:
+   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/run.py" diff .alibi`
 3. Run the reviewer panel. List the reviewers from the user's settings (`/alibi:config`):
    `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/panel.py" plan .alibi` (add `--deep` or `--lite` if the user said so; that only changes "auto" Claude reviewers).
    Each line is one reviewer with a `name`; the last line is the combine rule. Clear old results first: `rm -rf .alibi/reviews && mkdir -p .alibi/reviews`. Then start all reviewers at the same time:

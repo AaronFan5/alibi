@@ -10,6 +10,7 @@ it runs `codex exec --full-auto` with the alibi-redo skill instead. Stops after 
 """
 import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import wincompat  # noqa: E402,F401  (UTF-8 on Windows)
 import json, re, os, shutil, subprocess, sys, threading, time, webbrowser
+from findcli import find_codex  # noqa: E402
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 args = [a for a in sys.argv[1:] if not a.startswith("--")]
@@ -69,7 +70,7 @@ def status():
     act, result = activity()
     return {"running": running, "box": state["box"], "doing": act, "result": result, "code": None if running or not p else p.returncode,
             "seconds": int(time.time() - state["started"]) if state["started"] else 0, "log": tail,
-            "claude": bool(shutil.which("codex" if host() == "codex" else "claude")), "host": host()}
+            "claude": bool(find_codex() if host() == "codex" else shutil.which("claude")), "host": host()}
 
 def start_redo(box, note):
     if state["proc"] and state["proc"].poll() is None:
@@ -92,7 +93,7 @@ def start_redo(box, note):
     return True, "started"
 
 def start_redo_codex(box, note):
-    exe = shutil.which("codex")
+    exe = find_codex()
     if not exe:
         return False, "Codex (the codex command) was not found on this computer."
     prompt = (f"Use the alibi-redo skill with these arguments: {box} {note}\n\nThis was started from the review page, "

@@ -14,9 +14,8 @@ Follow these phases in order. Do not skip phase 1.
 
 ## Phase 1: Ask before working (no edits yet)
 
-1. Set up the run folder in the project root:
-   `mkdir -p .alibi && rm -f .alibi/run.jsonl .alibi/review.json .alibi/map.jsonl .alibi/patch.diff .alibi/status.txt .alibi/brief.json .alibi/review.html .alibi/host .alibi/started_at .alibi/hook_seen .alibi/codex_log_upto && touch .alibi/active && (grep -qx '.alibi/' .git/info/exclude 2>/dev/null || echo '.alibi/' >> .git/info/exclude 2>/dev/null; true)`
-   Add `.alibi/` to `.git/info/exclude` if the project is a git repo and it is not already ignored.
+1. Set up the run folder in the project root. This clears the last run's files, starts recording steps, notes the files as they are now (so earlier uncommitted edits aren't blamed on you), and keeps `.alibi/` out of git:
+   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/run.py" begin .alibi`
 2. Read the task and look around the code read-only (grep, read files). About 12 tool calls at most.
 3. Write the **"done means" checklist**: the things that must be true when the work is finished, in plain words a user can judge. Use as many items as the task really has: 1 for a small fix, 8 or more for a big job. Include anything the task says must not break or change. Each item is one short, checkable sentence (for example "Rounding: totals round up to the cent" or "Existing CLI flags keep working"). Don't pad it and don't merge separate goals.
 4. Find the checklist items where the task leaves the **expected behaviour** open. For example:

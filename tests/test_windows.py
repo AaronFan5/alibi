@@ -95,7 +95,8 @@ class TestRunBookkeeping(unittest.TestCase):
         status = open(self.f("status.txt")).read()
         self.assertIn("new.py", status)
         self.assertNotIn(".alibi", status)
-        self.assertIn("1 changed file", out)
+        self.assertIn("2 changed file", out)  # new files are part of the change set
+        self.assertIn("x = 1", patch)
 
 
 class TestPanelInOneCommand(unittest.TestCase):
@@ -148,7 +149,7 @@ class TestUtf8OnWindows(unittest.TestCase):
 
     def test_every_script_loads_it(self):
         for f in sorted(os.listdir(SCRIPTS)):
-            if f.endswith(".py") and f != "wincompat.py":
+            if f.endswith(".py") and f not in ("wincompat.py", "findcli.py"):  # helper modules, not scripts
                 self.assertIn("import wincompat", open(os.path.join(SCRIPTS, f)).read(), f)
 
 

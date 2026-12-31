@@ -82,8 +82,9 @@ def ext(d, name, tool, model=None, cmd=None, effort=None):
         argv = [exe, "-p", "--allowedTools", "Read,Grep,Glob"] + (["--model", model] if model else []) + (["--effort", effort] if effort else [])
         stdin = prompt
     elif tool == "codex":
-        exe = shutil.which("codex")
-        if not exe: return fail(d, name, "Codex CLI not found. Install it with: npm i -g @openai/codex")
+        from findcli import find_codex
+        exe = find_codex()
+        if not exe: return fail(d, name, "Codex not found. Install the Codex app or the CLI (npm i -g @openai/codex).")
         # "-" makes Codex read the prompt from stdin. As an argument it would hit Windows' 32K command-line limit.
         argv = ([exe, "exec", "--sandbox", "read-only", "--skip-git-repo-check", "-C", proj] + (["-m", model] if model else [])
                 + (["-c", f'model_reasoning_effort="{effort}"'] if effort else []) + ["-"])
