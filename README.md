@@ -54,7 +54,7 @@ In settings, pick a company, then a model and how hard it should think. You can 
 
 Each reviewer runs on your computer with your own account. Alibi never sees API keys. Leave the model on "Default" unless you know the exact model ID (for example `gpt-6.2-sol`, not `Sol`).
 
-So far it has been tested with Claude reviewers and with GPT-6.2 Sol through Codex. Google reviewers are wired up but untested.
+Tested with Claude reviewers, with OpenAI through Codex, and with Google through Antigravity 1.6. Antigravity has no read-only mode that works without someone approving each step, so the Google reviewer is given a temporary copy of your project to read, which is deleted afterwards.
 
 ## Project runs (optional)
 
