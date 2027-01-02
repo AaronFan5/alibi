@@ -51,7 +51,7 @@ def build(d):
         host = open(os.path.join(d, "host")).read().strip()
     except Exception:
         pass
-    redo = "$alibi-redo" if host == "codex" else "/alibi:redo"
+    redo = {"codex": "$alibi-redo", "antigravity": "/alibi-redo"}.get(host, "/alibi:redo")
 
     goals = brief.get("goals") or [{"id": f"a{k}", "text": qa.get("a", "")} for k, qa in enumerate(brief.get("qa") or [], 1)]
     rgoals = {g.get("id"): g for g in (rev.get("goals") or [])}

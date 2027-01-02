@@ -1,0 +1,24 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "alibi",
+  "displayName": "Alibi",
+  "version": "0.1.23",
+  "description": "Writes a done-means checklist and asks only what is unclear before an agent run, records every step, then builds a review page: a map of the run checked against every goal, with red flags and code locations. Reviews can come from Claude, OpenAI Codex and Google Antigravity (Gemini models), alone or as a panel.",
+  "logo": "./assets/icon.png",
+  "suggestedPrompts": [
+    "/alibi-start ",
+    "/alibi-review",
+    "/alibi-runs"
+  ],
+  "author": {
+    "name": "AaronFan5"
+  },
+  "homepage": "https://github.com/AaronFan5/alibi",
+  "repository": "https://github.com/AaronFan5/alibi",
+  "license": "LicenseRef-Proprietary",
+  "keywords": [
+    "review",
+    "verification",
+    "agents"
+  ]
+}

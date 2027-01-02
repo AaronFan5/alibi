@@ -1,12 +1,12 @@
 # Alibi
 
-Alibi is a plugin for Claude Code and Codex that checks an agent's work before you merge it. The work can be reviewed by Claude, OpenAI Codex, Google Antigravity (`agy`, Gemini models), or several of them at once.
+Alibi is a plugin for Claude Code, Codex and Google Antigravity that checks an agent's work before you merge it. The work can be reviewed by Claude, OpenAI Codex, Antigravity (Gemini models), or several of them at once.
 
 | | Runs Alibi | Can review |
 |---|---|---|
 | Claude Code | Yes | Yes |
 | Codex | Yes | Yes |
-| Antigravity (`agy`, Gemini models) | No | Yes |
+| Antigravity (`agy`, Gemini models) | Yes | Yes |
 
 Before the agent starts, it writes down what "done" means and asks you about anything unclear. While the agent works, it records each step. When the agent finishes, one or more separate reviewers check the change against that list and give you a verdict, the flags they found, and a map of the agent's decisions, each linked to the lines it touched. If one part is wrong, you can redo just that part.
 
@@ -31,17 +31,23 @@ codex plugin marketplace add AaronFan5/alibi
 
 Then install Alibi from the Codex app's plugin list and restart Codex. If Codex asks you to trust Alibi's hook, allow it. If you don't, Alibi rebuilds the steps from Codex's session log instead.
 
+Antigravity:
+
+```
+agy plugin install https://github.com/AaronFan5/alibi/tree/main/plugins/alibi-antigravity
+```
+
 You need Python 3 and git. On Windows, install Python from [python.org](https://www.python.org/downloads/) and tick "Add python.exe to PATH". The `python` command that comes with Windows only opens the Microsoft Store.
 
 ## Usage
 
-| | Claude Code | Codex |
-|---|---|---|
-| Start a run | `/alibi:start <task>` | `$alibi-start <task>` |
-| Review it | `/alibi:review` | `$alibi-review` |
-| Redo one part | `/alibi:redo <box> <note>` | `$alibi-redo <box> <note>` |
-| Settings | `/alibi:config` | `$alibi-config` |
-| Past runs | `/alibi:runs` | `$alibi-runs` |
+| | Claude Code | Codex | Antigravity |
+|---|---|---|---|
+| Start a run | `/alibi:start <task>` | `$alibi-start <task>` | `/alibi-start <task>` |
+| Review it | `/alibi:review` | `$alibi-review` | `/alibi-review` |
+| Redo one part | `/alibi:redo <box> <note>` | `$alibi-redo <box> <note>` | `/alibi-redo <box> <note>` |
+| Settings | `/alibi:config` | `$alibi-config` | `/alibi-config` |
+| Past runs | `/alibi:runs` | `$alibi-runs` | `/alibi-runs` |
 
 1. `start` writes a short checklist and asks up to 3 questions where the task is unclear (more for big or vague tasks, or set it with `--questions N`). In Codex the questions come as one numbered message; answer in your next message.
 2. While the agent works, a hook logs each tool call to `.alibi/run.jsonl` and the agent notes its decisions and checks.
@@ -81,7 +87,7 @@ Everything runs on your computer. Nothing leaves it unless you turn on Project R
 - **Recording.** A hook runs a small Python script after each tool call. It writes one line to `.alibi/run.jsonl` in your project and nothing else.
 - **Pages.** The review and settings pages are served from `127.0.0.1` only, and they only accept requests from themselves. They load their fonts from Google Fonts.
 - **Reviewers.** A review starts the reviewer CLIs you picked (`claude`, `codex`, `agy`) with your own accounts, so that company receives the task, the code changes and the recorded steps. Claude and Codex reviewers run read-only. The Google reviewer reads a temporary copy of your project.
-- **Redo.** Redo starts your agent again on one part of the run, so it can edit files in your project. In Claude Code it runs `claude -p` with edits allowed and shell access limited to git and Python. In Codex it runs `codex exec --sandbox workspace-write`. It only starts when you ask for it.
+- **Redo.** Redo starts your agent again on one part of the run, so it can edit files in your project. In Claude Code it runs `claude -p` with edits allowed and shell access limited to git and Python. In Codex it runs `codex exec --sandbox workspace-write`. In Antigravity it runs `agy -p` in auto mode. It only starts when you ask for it.
 - **Project Runs.** Off by default. When on, each review is sent to `eizrdfhtgcvwkswqctdl.supabase.co` (Alibi's Supabase project, or your own), after you sign in with GitHub. Signing in opens a one-time page on `127.0.0.1:54213` and keeps a login in `~/.alibi/session.json`.
 
 ## License and privacy
@@ -90,6 +96,6 @@ Alibi is free to install and use. All rights are reserved; see [LICENSE](https:/
 
 ## Contributing
 
-`plugins/alibi` is the source. `plugins/alibi-codex` is generated from it, so don't edit it by hand. Run `git config core.hooksPath .githooks` once and each commit will regenerate the Codex copy, or run `python3 tools/sync_codex.py` yourself. CI fails if the two drift apart.
+`plugins/alibi` is the source. `plugins/alibi-codex` and `plugins/alibi-antigravity` are generated from it, so don't edit them by hand. Run `git config core.hooksPath .githooks` once and each commit will regenerate the Codex copy, or run `python3 tools/sync_codex.py` yourself. CI fails if the two drift apart.
 
 Tests: `python3 -m unittest discover -s tests`.

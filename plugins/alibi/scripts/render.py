@@ -202,7 +202,7 @@ snaps = {m["id"]: m.get("snap") for m in mapitems if m["kind"] == "decision"}
 data = {
     "task": brief.get("task", ""),
     "live": live,
-    "redo_cmd": "$alibi-redo" if (open(os.path.join(D, "host")).read().strip() if os.path.exists(os.path.join(D, "host")) else "") == "codex" else "/alibi:redo",
+    "redo_cmd": {"codex": "$alibi-redo", "antigravity": "/alibi-redo"}.get(open(os.path.join(D, "host")).read().strip() if os.path.exists(os.path.join(D, "host")) else "", "/alibi:redo"),
     "verdict": rev.get("verdict"),
     "top": rev.get("top_flag"),
     "nodes": nodes,

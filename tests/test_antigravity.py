@@ -1,0 +1,78 @@
+"""The Antigravity plugin: generated files, and steps recorded from Antigravity's hook format."""
+import json, os, shutil, subprocess, sys, tempfile, unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+AGY = os.path.join(ROOT, "plugins", "alibi-antigravity")
+PY = sys.executable
+
+
+class TestGeneratedPlugin(unittest.TestCase):
+    def test_manifest_and_hook(self):
+        m = json.load(open(os.path.join(AGY, "plugin.json")))
+        claude = json.load(open(os.path.join(ROOT, "plugins", "alibi", ".claude-plugin", "plugin.json")))
+        self.assertEqual((m["name"], m["version"]), ("alibi", claude["version"]))
+        self.assertTrue(os.path.exists(os.path.join(AGY, m["logo"])))
+        h = json.load(open(os.path.join(AGY, "hooks.json")))
+        cmd = h["alibi"]["PostToolUse"][0]["hooks"][0]["command"]
+        # Runs from the plugin folder, through cmd.exe on Windows: relative path, nothing shell-specific.
+        self.assertEqual(cmd, "python3 ./scripts/log_step.py || python ./scripts/log_step.py")
+
+    def test_skills_are_written_for_antigravity(self):
+        names = sorted(os.listdir(os.path.join(AGY, "skills")))
+        self.assertEqual(names, ["alibi-config", "alibi-redo", "alibi-review", "alibi-runs", "alibi-start"])
+        for n in names:
+            t = open(os.path.join(AGY, "skills", n, "SKILL.md"), encoding="utf-8").read()
+            self.assertIn(f"name: {n}\n", t)
+            for bad in ("$alibi-", "${CLAUDE", "$ARGUMENTS", "AskUserQuestion", "--host codex", "codex exec"):
+                self.assertNotIn(bad, t, n)
+        start = open(os.path.join(AGY, "skills", "alibi-start", "SKILL.md"), encoding="utf-8").read()
+        self.assertIn("--host antigravity", start)
+        self.assertIn("ask_question", start)
+
+
+class TestStepsFromAntigravity(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="alibi-agy-")
+        self.proj = os.path.join(self.tmp, "proj")
+        os.makedirs(os.path.join(self.proj, ".alibi"))
+        open(os.path.join(self.proj, ".alibi", "active"), "w").close()
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def hook(self, name, args, result="ok", error=None):
+        ev = {"hookEventName": "PostToolUse", "cwd": self.proj, "workspacePaths": [self.proj], "conversationId": "c1",
+              "toolCall": {"id": "t1", "name": name, "args": args}, "result": result, "error": error, "stepIdx": 1}
+        # Antigravity runs the hook from the installed plugin folder, not the project.
+        return subprocess.run([PY, os.path.join("scripts", "log_step.py")], input=json.dumps(ev), cwd=AGY, capture_output=True, text=True)
+
+    def rows(self):
+        f = os.path.join(self.proj, ".alibi", "run.jsonl")
+        return [json.loads(l) for l in open(f)] if os.path.exists(f) else []
+
+    def test_records_commands_writes_edits_and_reads(self):
+        r = self.hook("run_command", {"CommandLine": "git --version", "WaitMsBeforeAsync": 500, "toolSummary": "Check git"},
+                      "Command exited with code 0.\n\nCommand output:\ngit version 2.47")
+        self.assertEqual((r.returncode, r.stdout.strip()), (0, "{}"))
+        self.hook("write_file", {"Path": os.path.join(self.proj, "note.txt"), "Content": "hello", "Overwrite": True}, "Created file.")
+        self.hook("edit_file", {"Path": os.path.join(self.proj, "calc.py"), "Target": "a", "Replacement": "b = 2"})
+        self.hook("read_file", {"Path": os.path.join(self.proj, "note.txt")}, "Showing lines 1-1 of 1\nhello")
+        rows = self.rows()
+        self.assertEqual([x["tool"] for x in rows], ["run_command", "write_file", "edit_file", "read_file"])
+        self.assertEqual((rows[0]["what"], rows[0]["why"]), ("git --version", "Check git"))
+        self.assertIn("git version 2.47", rows[0]["out"])
+        self.assertEqual(rows[1]["edit"], "hello")
+        self.assertEqual(rows[2]["edit"], "b = 2")
+        self.assertTrue(rows[3]["what"].endswith("note.txt"))
+        self.assertIsNone(rows[3]["edit"])
+
+    def test_questions_are_not_steps_and_nothing_is_recorded_outside_a_run(self):
+        self.hook("ask_question", {"questions": [{"question": "x"}]})
+        self.assertEqual(self.rows(), [])
+        os.remove(os.path.join(self.proj, ".alibi", "active"))
+        r = self.hook("run_command", {"CommandLine": "ls"})
+        self.assertEqual((r.returncode, r.stdout.strip(), self.rows()), (0, "{}", []))
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -71,7 +71,8 @@ def status():
     act, result = activity()
     return {"running": running, "box": state["box"], "doing": act, "result": result, "code": None if running or not p else p.returncode,
             "seconds": int(time.time() - state["started"]) if state["started"] else 0, "log": tail,
-            "claude": bool(find_codex() if host() == "codex" else shutil.which("claude")), "host": host()}
+            "claude": bool(find_codex() if host() == "codex" else shutil.which("agy") if host() == "antigravity" else shutil.which("claude")),
+            "host": host()}
 
 def start_redo(box, note):
     if state["proc"] and state["proc"].poll() is None:
@@ -79,6 +80,8 @@ def start_redo(box, note):
     note = " ".join(note.split())[:2000]
     if host() == "codex":
         return start_redo_codex(box, note)
+    if host() == "antigravity":
+        return start_redo_agy(box, note)
     exe = shutil.which("claude")
     if not exe:
         return False, "Claude Code (the claude command) was not found on this computer."
@@ -92,6 +95,21 @@ def start_redo(box, note):
     state.update(proc=subprocess.Popen(argv, cwd=PROJ, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL),
                  box=box, started=time.time())
     return True, "started"
+
+def start_redo_agy(box, note):
+    exe = shutil.which("agy")
+    if not exe:
+        return False, "Antigravity (the agy command) was not found on this computer."
+    prompt = (f"/alibi-redo {box} {note}\n\nThis was started from the review page, so nobody is watching: do not ask "
+              "questions, keep the current code (no rollback), and finish by running the alibi-review skill but do not "
+              "open a browser.")
+    argv = [exe, "-p", prompt, "--mode", "auto"]
+    log = open(LOG, "w")
+    log.write(f"Redo {box}: {note}\n\n"); log.flush()
+    state.update(proc=subprocess.Popen(argv, cwd=PROJ, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL),
+                 box=box, started=time.time())
+    return True, "started"
+
 
 def start_redo_codex(box, note):
     exe = find_codex()

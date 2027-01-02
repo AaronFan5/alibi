@@ -38,6 +38,60 @@ def sync_version(check):
     return True
 
 
+AGY = os.path.join(ROOT, "plugins", "alibi-antigravity")
+
+
+def sync_antigravity(check):
+    """plugins/alibi-antigravity: the same scripts and reviewer, Antigravity's skills, manifest and hook file."""
+    import json
+    from agy_skills import build as agy_build
+    version = json.load(open(os.path.join(SRC, ".claude-plugin", "plugin.json")))["version"]
+    want = {}
+    for f in sorted(os.listdir(os.path.join(SRC, "scripts"))):
+        if f.endswith((".py", ".html")):
+            want[os.path.join("scripts", f)] = open(os.path.join(SRC, "scripts", f), "rb").read()
+    want[os.path.join("agents", "reviewer.md")] = open(os.path.join(SRC, "agents", "reviewer.md"), "rb").read()
+    want["README.md"] = open(os.path.join(ROOT, "README.md"), "rb").read()
+    want["LICENSE"] = open(os.path.join(ROOT, "LICENSE"), "rb").read()
+    want[os.path.join("assets", "icon.png")] = open(os.path.join(SRC, ".claude-plugin", "icon.png"), "rb").read()
+    for n, text in agy_build().items():
+        want[os.path.join("skills", n, "SKILL.md")] = text.encode("utf-8")
+    manifest = {
+        "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+        "name": "alibi", "displayName": "Alibi", "version": version,
+        "description": "Writes a done-means checklist and asks only what is unclear before an agent run, records every step, "
+                       "then builds a review page: a map of the run checked against every goal, with red flags and code locations. "
+                       "Reviews can come from Claude, OpenAI Codex and Google Antigravity (Gemini models), alone or as a panel.",
+        "logo": "./assets/icon.png",
+        "suggestedPrompts": ["/alibi-start ", "/alibi-review", "/alibi-runs"],
+        "author": {"name": "AaronFan5"}, "homepage": "https://github.com/AaronFan5/alibi",
+        "repository": "https://github.com/AaronFan5/alibi", "license": "LicenseRef-Proprietary",
+        "keywords": ["review", "verification", "agents"],
+    }
+    want["plugin.json"] = (json.dumps(manifest, indent=2) + "\n").encode("utf-8")
+    # Antigravity runs a plugin's hooks from the plugin folder (through cmd.exe on Windows), so the path is
+    # relative, and "python3 || python" covers Windows, where python3 is usually only a Store shortcut.
+    hooks = {"alibi": {"PostToolUse": [{"matcher": ".*", "hooks": [
+        {"type": "command", "command": "python3 ./scripts/log_step.py || python ./scripts/log_step.py", "timeout": 10}]}]}}
+    want["hooks.json"] = (json.dumps(hooks, indent=2) + "\n").encode("utf-8")
+    bad = []
+    for rel, data in want.items():
+        f = os.path.join(AGY, rel)
+        if os.path.exists(f) and open(f, "rb").read() == data:
+            continue
+        if check:
+            bad.append(rel)
+        else:
+            os.makedirs(os.path.dirname(f), exist_ok=True)
+            open(f, "wb").write(data)
+            print("antigravity: wrote", rel)
+    if check and bad:
+        print("Antigravity plugin is out of sync. Run: python3 tools/sync_codex.py")
+        for f in bad: print("  differs or missing:", f)
+        return False
+    return True
+
+
 def main():
     check = "--check" in sys.argv
     bad = []
@@ -77,6 +131,9 @@ def main():
         print("Codex plugin is out of sync. Run: python3 tools/sync_codex.py")
         for f in bad: print("  differs or missing:", f)
         for f in extra: print("  only in Codex plugin:", f)
+        sys.exit(1)
+    agy_ok = sync_antigravity(check)
+    if check and not agy_ok:
         sys.exit(1)
     if check:
         print("in sync")

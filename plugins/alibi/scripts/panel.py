@@ -24,7 +24,7 @@ def auto_model(d):
     return "opus" if lines > 150 or goals > 4 else "sonnet"
 
 def host_of(d, host=None):
-    """Which agent made the run: "claude" (Claude Code, the default) or "codex"."""
+    """Which agent made the run: "claude" (Claude Code, the default), "codex" or "antigravity"."""
     if host: return host
     try: return open(os.path.join(d, "host")).read().strip() or "claude"
     except Exception: return "claude"
@@ -41,13 +41,16 @@ def plan(d, force=None, host=None):
             r["model"] = m
             base = m
             r["agent"] = "alibi:reviewer" if m == "opus" else "alibi:reviewer-lite"
-            if host_of(d, host) == "codex":
-                # No Claude subagents inside Codex: use the claude CLI if it is installed, else Codex itself.
-                # The name stays the same so combine() finds the file.
+            h = host_of(d, host)
+            if h != "claude":
+                # No Claude subagents outside Claude Code: use the claude CLI if it is installed, else the
+                # host's own tool. The name stays the same so combine() finds the file.
                 r.pop("agent", None)
                 r["kind"] = "cli"
                 if shutil.which("claude"):
                     r["tool"] = "claude"
+                elif h == "antigravity":
+                    r["tool"] = "gemini"; r["model"] = ""; r["note"] = "claude CLI not found; Antigravity reviews instead"
                 else:
                     r["tool"] = "codex"; r["model"] = ""; r["note"] = "claude CLI not found; Codex reviews instead"
         else:
