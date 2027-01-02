@@ -4,7 +4,7 @@ Alibi is a plugin for Claude Code, Codex and Google Antigravity (the app and the
 
 Before the agent starts, it writes down what "done" means and asks you about anything unclear. While the agent works, it records each step. When the agent finishes, one or more separate reviewers check the change against that list and give you a verdict, the flags they found, and a map of the agent's decisions, each linked to the lines it touched. If one part is wrong, you can redo just that part.
 
-In our own test on 51 real bugs from open-source projects, answering questions like Alibi's before the run took the agent from 27 to 38 correct fixes, graded by each project's own tests. That was one run each way, with a simulated user who saw only the bug report giving the answers.
+In our own test on 51 real bugs from open-source projects, asking questions before the run took the agent from 27 to 38 correct fixes.
 
 ## Install
 

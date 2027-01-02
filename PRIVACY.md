@@ -28,7 +28,8 @@ Alibi's author can technically read what is stored in the database and does so o
 working. Anyone you give a project's key to can see, add and delete that project's runs.
 
 Each project keeps its newest 500 runs. You can delete any run from the Project Runs page. To have
-everything tied to your account deleted, open an issue at https://github.com/AaronFan5/alibi/issues.
+everything tied to your account deleted, email realaaronfan@gmail.com or open an issue at
+https://github.com/AaronFan5/alibi/issues.
 
 You can instead point Alibi at your own Supabase project, in which case nothing reaches Alibi's database.
 
@@ -38,4 +39,4 @@ Alibi's pages load their fonts from Google Fonts. Alibi has no analytics or trac
 
 ## Changes and contact
 
-Changes to this page are made in this repository. Questions: https://github.com/AaronFan5/alibi/issues
+Changes to this page are made in this repository. Questions: realaaronfan@gmail.com or https://github.com/AaronFan5/alibi/issues
