@@ -68,6 +68,16 @@ You sign in once with GitHub (`/alibi:runs login`, or the button in settings). N
 - What gets sent: the task, the review, the review page (which includes the agent's diff) and the project's folder name, not its full path.
 - To keep runs in your own [Supabase](https://supabase.com) project instead, turn on GitHub sign-in under Authentication, add `http://127.0.0.1:54213/**` to its redirect URLs, run [`cloud/schema.sql`](cloud/schema.sql) in its SQL Editor, and paste its URL and publishable key under "Use your own Supabase project" in settings. Never paste the secret key.
 
+## What Alibi runs and sends
+
+Everything runs on your computer. Nothing leaves it unless you turn on Project Runs.
+
+- **Recording.** A hook runs a small Python script after each tool call. It writes one line to `.alibi/run.jsonl` in your project and nothing else.
+- **Pages.** The review and settings pages are served from `127.0.0.1` only, and they only accept requests from themselves.
+- **Reviewers.** A review starts the reviewer CLIs you picked (`claude`, `codex`, `agy`) with your own accounts. Claude and Codex reviewers run read-only. The Google reviewer reads a temporary copy of your project.
+- **Redo.** Redo starts your agent again on one part of the run, so it can edit files in your project. In Claude Code it runs `claude -p` with edits allowed and shell access limited to git and Python. In Codex it runs `codex exec --full-auto`. It only starts when you ask for it.
+- **Project Runs.** Off by default. When on, each review is sent to `eizrdfhtgcvwkswqctdl.supabase.co` (Alibi's Supabase project, or your own), after you sign in with GitHub. Signing in opens a one-time page on `127.0.0.1:54213` and keeps a login in `~/.alibi/session.json`.
+
 ## Contributing
 
 `plugins/alibi` is the source. `plugins/alibi-codex` is generated from it, so don't edit it by hand. Run `git config core.hooksPath .githooks` once and each commit will regenerate the Codex copy, or run `python3 tools/sync_codex.py` yourself. CI fails if the two drift apart.
