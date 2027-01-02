@@ -58,11 +58,13 @@ So far it has been tested with Claude reviewers and with GPT-6.2 Sol through Cod
 
 Off by default. Turn it on in settings and each review is also saved online, so every project gets a page listing its runs (`/alibi:runs cloud`). Runs are always kept on your computer as well.
 
+You sign in once with GitHub (`/alibi:runs login`, or the button in settings). Nothing is saved to the cloud until you do. `/alibi:runs logout` signs you out.
+
 - Each project gets its own private key the first time it saves, stored in `~/.alibi/cloud.json`. Only someone with that key can see, add or delete the project's runs.
 - `/alibi:runs share` prints the key. Someone else runs `/alibi:runs join <key>` in their copy of the project to see the same page.
-- To stop anyone flooding the cloud, each run is capped at about 2 MB, each project at 30 runs an hour and 200 a day (only its newest 500 are kept), and everyone together at 600 a day.
+- To stop anyone flooding the cloud, each run is capped at about 2 MB, each person at 30 runs an hour and 200 a day (each project keeps only its newest 500), and everyone together at 600 a day.
 - What gets sent: the task, the review, the review page (which includes the agent's diff) and the project's folder name, not its full path.
-- To keep runs in your own [Supabase](https://supabase.com) project instead, run [`cloud/schema.sql`](cloud/schema.sql) in its SQL Editor and paste its URL and publishable key under "Use your own Supabase project" in settings. Never paste the secret key.
+- To keep runs in your own [Supabase](https://supabase.com) project instead, turn on GitHub sign-in under Authentication, add `http://127.0.0.1:54213/**` to its redirect URLs, run [`cloud/schema.sql`](cloud/schema.sql) in its SQL Editor, and paste its URL and publishable key under "Use your own Supabase project" in settings. Never paste the secret key.
 
 ## Contributing
 

@@ -7,6 +7,8 @@
   cloud.py test                   check that the settings work
   cloud.py key [ALIBI_DIR]        print this project's key, to share its runs with someone
   cloud.py join KEY [ALIBI_DIR]   use a key someone shared with you for this project
+  cloud.py login                  sign in with GitHub (needed before anything is saved to the cloud)
+  cloud.py logout                 sign out on this computer
 
 Settings live in ~/.alibi/cloud.json (set them on the /alibi:config page):
   {"on": true, "projects": {"<project folder on this computer>": "<that project's key>"}}
@@ -83,11 +85,18 @@ def project_key(c, d, create=True):
     return k
 
 
+NOT_SIGNED_IN = "not signed in: run /alibi:runs login (or $alibi-runs login in Codex) to sign in with GitHub"
+
+
 def call(c, fn, args, timeout=20):
-    """Call one of the alibi_* database functions from schema.sql."""
+    """Call one of the alibi_* database functions from schema.sql, as the signed-in user."""
+    import auth
+    tok = auth.token(c)
+    if not tok:
+        return 401, NOT_SIGNED_IN
     url = c["url"].rstrip("/") + "/rest/v1/rpc/" + fn
     req = urllib.request.Request(url, data=json.dumps(args).encode("utf-8"), method="POST", headers={
-        "apikey": c["key"], "Authorization": "Bearer " + c["key"], "Content-Type": "application/json"})
+        "apikey": c["key"], "Authorization": "Bearer " + tok, "Content-Type": "application/json"})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:
             raw = r.read().decode("utf-8", "replace")
@@ -172,7 +181,11 @@ def main(argv):
                 print("No runs saved for this project yet.")
             return
         page = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "dashboard.html"), encoding="utf-8").read()
-        pre = {"url": c["url"], "key": c["key"], "project_key": k, "project": os.path.basename(project_dir(d))}
+        import auth
+        tok = auth.token(c)
+        if not tok:
+            sys.exit("Not signed in. Run /alibi:runs login (or $alibi-runs login in Codex) first.")
+        pre = {"url": c["url"], "key": c["key"], "token": tok, "project_key": k, "project": os.path.basename(project_dir(d))}
         out = os.path.join(os.path.abspath(d), "project-runs.html")
         with open(out, "w", encoding="utf-8") as f:
             f.write(page.replace("__SETTINGS__", json.dumps(pre).replace("</", "<\\/")))
@@ -190,6 +203,22 @@ def main(argv):
         c.setdefault("projects", {})[project_dir(d)] = rest[0].strip()
         save_settings(c)
         print(f"This project ({os.path.basename(project_dir(d))}) now uses the shared key. Its runs will be saved there.")
+    elif cmd == "login":
+        import auth
+        c = settings()
+        try:
+            from openurl import open_url
+        except Exception:
+            import webbrowser
+            open_url = webbrowser.open
+        s = auth.login(c, open_url)
+        print(f"Signed in as {s['login'] or 'your GitHub account'}. Cloud saving {'is on' if c.get('on') else 'is still off: turn it on in the Alibi settings'}.")
+    elif cmd == "logout":
+        import auth
+        print("Signed out on this computer." if auth.logout() else "You weren't signed in.")
+    elif cmd == "whoami":
+        import auth
+        print(auth.who() or "Not signed in.")
     elif cmd == "test":
         c = settings(); need(c)
         code, out = call(c, "alibi_list_runs", {"project_key": new_project_key(), "max_rows": 1})

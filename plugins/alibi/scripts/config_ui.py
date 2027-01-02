@@ -117,6 +117,7 @@ select:focus,input:focus{outline:2px solid #ededef55;outline-offset:1px}
 <div class="cell" style="margin-top:10px"><span class="lab">Publishable key</span><input id="cl_key" placeholder="sb_publishable_… (Project Settings → API Keys)" autocomplete="off"></div>
 </details>
 <span class="sm">Each project gets its own private key automatically, so its runs stay separate. To share one project's runs later, run <code>/alibi:runs share</code> in it. </span>
+<div class="pair"><button class="opt" id="cl_login" type="button">Sign in with GitHub</button><span class="sm" id="cl_who"></span></div>
 <div class="pair"><button class="opt" id="cl_test" type="button">Test connection</button><span class="sm" id="cl_st"></span></div>
 <p class="sm">What is sent: the task, the review (verdict, goals, flags), the review page and the project's folder name, never its full path. Not your code files, though the review page includes the agent's code change.</p>
 </div>
@@ -167,6 +168,8 @@ function draw(){
 }
 $('add').onclick=()=>{C.reviewers.push({kind:'claude',model:'sonnet'});draw()};
 const CL=C._cloud||{};$('cl_on').checked=!!CL.on;$('cl_url').value=CL.url||'';$('cl_key').value=CL.key||'';if(CL.url)$('cl_adv').open=true;
+const who=w=>{$('cl_who').textContent=w?'Signed in as '+w+'.':'Not signed in. You need to sign in before anything is saved to the cloud.';$('cl_login').textContent=w?'Switch account':'Sign in with GitHub'};who(C._who);
+$('cl_login').onclick=async()=>{$('cl_who').textContent='Finish signing in in the tab that just opened…';try{const r=await fetch('/cloud-login',{method:'POST',body:JSON.stringify(cloud())});const t=await r.text();if(r.ok)who(t);else $('cl_who').textContent=t}catch(e){$('cl_who').textContent='Could not sign in.'}};
 const cloud=()=>({on:$('cl_on').checked,url:$('cl_url').value.trim(),key:$('cl_key').value.trim()});
 $('cl_test').onclick=async()=>{$('cl_st').textContent='Testing…';try{const r=await fetch('/cloud-test',{method:'POST',body:JSON.stringify(cloud())});$('cl_st').textContent=await r.text()}catch(e){$('cl_st').textContent='Could not test.'}};
 $('save').onclick=async()=>{const out={reviewers:C.reviewers.map(r=>{const o={...r};delete o._other;return o}),rule:C.rule,cloud:cloud()};const r=await fetch('/save',{method:'POST',body:JSON.stringify(out)});$('st').textContent=r.ok?'Saved. You can close this tab.':'Could not save.'};
@@ -192,6 +195,8 @@ def cloud_check(c):
     code, out = cloud.call(c, "alibi_list_runs", {"project_key": cloud.new_project_key(), "max_rows": 1}, timeout=10)
     if code == 200:
         return "Connected. Press Save to turn it on."
+    if out == cloud.NOT_SIGNED_IN:
+        return "Sign in with GitHub first (the button above), then test again."
     if code == 404 or "alibi_list_runs" in str(out):
         return "Connected, but Alibi's tables are missing. Run schema.sql in the Supabase SQL Editor."
     if code in (401, 403):
@@ -206,6 +211,8 @@ def serve(project):
     cur.pop("_from", None)
     cur["_scope"] = "project" if project else "global"
     cur["_path"] = target.replace(os.path.expanduser("~"), "~")
+    import auth
+    cur["_who"] = auth.who()
     cur["_cloud"] = {k: v for k, v in cloud.stored().items() if k in ("on", "url", "key")}  # project keys stay off the page
     page = PAGE.replace("__CONFIG__", json.dumps(cur).replace("</", "<\\/")).replace("__PRESETS__", json.dumps(PRESETS))
     done = threading.Event()
@@ -225,6 +232,19 @@ def serve(project):
                 except Exception as e:
                     msg = f"Could not test: {e}"
                 b = msg.encode("utf-8"); self.send_response(200)
+                self.send_header("Content-Type", "text/plain; charset=utf-8"); self.end_headers(); self.wfile.write(b); return
+            if self.path == "/cloud-login" and self.headers.get("Host", "").split(":")[0] in ("127.0.0.1", "localhost"):
+                try:
+                    import auth
+                    c = clean_cloud(json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0)))))
+                    if not (c["url"] and c["key"]):
+                        c.update(url=cloud.DEFAULT_URL, key=cloud.DEFAULT_KEY)
+                    from openurl import open_url
+                    s = auth.login(c, open_url)
+                    code, msg = 200, s["login"] or "your GitHub account"
+                except BaseException as e:  # login exits with a message on failure
+                    code, msg = 400, str(e) or "Could not sign in."
+                b = msg.encode("utf-8"); self.send_response(code)
                 self.send_header("Content-Type", "text/plain; charset=utf-8"); self.end_headers(); self.wfile.write(b); return
             if self.path != "/save" or self.headers.get("Host", "").split(":")[0] not in ("127.0.0.1", "localhost"):
                 self.send_response(403); self.end_headers(); return

@@ -4,6 +4,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 from test_codex import PY, SCRIPTS, Project, run
 
+TOKEN = "user-access-token"
 KEY = "sb_publishable_test"
 
 
@@ -21,8 +22,13 @@ class FakeSupabase:
                 body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
                 fn = self.path.rsplit("/", 1)[-1]
                 fake.calls.append((self.path, dict(self.headers), body))
-                if self.headers.get("apikey") != KEY or self.headers.get("Authorization") != "Bearer " + KEY:
-                    return self.out(401, {"message": "Invalid API key"})
+                if self.path.startswith("/auth/v1/token"):
+                    if self.headers.get("apikey") != KEY or body.get("refresh_token") != "refresh-1":
+                        return self.out(400, {"message": "bad refresh token"})
+                    return self.out(200, {"access_token": TOKEN, "refresh_token": "refresh-2", "expires_in": 3600,
+                                          "user": {"user_metadata": {"user_name": "octocat"}}})
+                if self.headers.get("apikey") != KEY or self.headers.get("Authorization") != "Bearer " + TOKEN:
+                    return self.out(401, {"message": "Invalid API key or not signed in"})
                 if fn == "alibi_add_run":
                     p = body["p"]
                     if len(p.get("project_key", "")) < 24:
@@ -65,11 +71,27 @@ class TestCloudSaving(unittest.TestCase):
         self.fake.close()
         self.p.close()
 
-    def settings(self, **kw):
+    def settings(self, signed_in=True, expired=False, **kw):
         os.makedirs(os.path.join(self.p.tmp, ".alibi"), exist_ok=True)
         c = {"on": True, "url": self.fake.url, "key": KEY}
         c.update(kw)
         json.dump(c, open(os.path.join(self.p.tmp, ".alibi", "cloud.json"), "w"))
+        if signed_in:
+            json.dump({"url": c["url"], "access_token": "old-token" if expired else TOKEN, "refresh_token": "refresh-1",
+                       "expires_at": 0 if expired else 4102444800, "login": "octocat"},
+                      open(os.path.join(self.p.tmp, ".alibi", "session.json"), "w"))
+
+    def test_not_signed_in_saves_nothing(self):
+        self.settings(signed_in=False)
+        out = self.save()
+        self.assertIn("not signed in", out)
+        self.assertEqual(self.fake.rows, [])
+
+    def test_expired_login_is_renewed(self):
+        self.settings(expired=True)
+        self.assertIn("Saved to the cloud.", self.save())
+        s = json.load(open(os.path.join(self.p.tmp, ".alibi", "session.json")))
+        self.assertEqual((s["access_token"], s["refresh_token"], s["login"]), (TOKEN, "refresh-2", "octocat"))
 
     def save(self):
         r = run([PY, os.path.join(SCRIPTS, "runs.py"), "save", self.p.alibi], env=self.p.env())
