@@ -1,15 +1,17 @@
 {
   "name": "alibi",
   "displayName": "Alibi",
-  "version": "0.1.19",
+  "version": "0.1.20",
   "description": "Writes a done-means checklist and asks only what is unclear before an agent run, records every step, then builds a review page: a map of the run checked against every goal, with red flags and code locations.",
   "author": {
     "name": "AaronFan5"
   },
-  "license": "UNLICENSED",
+  "license": "LicenseRef-Proprietary",
   "network": {
     "hosts": [
       "eizrdfhtgcvwkswqctdl.supabase.co"
     ]
-  }
+  },
+  "homepage": "https://github.com/AaronFan5/alibi",
+  "repository": "https://github.com/AaronFan5/alibi"
 }

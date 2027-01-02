@@ -55,6 +55,9 @@ def plan(d, force=None, host=None):
         seen[base] = seen.get(base, 0) + 1
         r["name"] = base if seen[base] == 1 else f"{base}-{seen[base]}"
         out.append(r)
+    if cfg.get("_skipped"):
+        print(f"Skipped {cfg['_skipped']} reviewer command(s) from this project's .alibi/config.json, because they were not "
+              "set on this computer. To use them, open the settings with --project and press Save.", file=sys.stderr)
     return out, cfg.get("rule", "any-red")
 
 def reviewer_instructions():

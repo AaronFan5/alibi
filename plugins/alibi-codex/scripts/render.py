@@ -560,8 +560,8 @@ function draw(){place();
   const ns='http://www.w3.org/2000/svg';const words=noEmoji(n.text).replace(/`/g,'').split(/\s+/);const lines=[];let cur='';
   const fits=t=>{lb.textContent=t;try{return lb.getComputedTextLength()<=max}catch(e){return t.length*7<=max}};
   for(const w of words){const t=cur?cur+' '+w:w;if(fits(t)||!cur)cur=t;else{lines.push(cur);cur=w}}if(cur)lines.push(cur);
-  let L=lines.slice(0,3);if(lines.length>3){let t=L[2]+'...';while(!fits(t)&&t.length>4)t=t.slice(0,-2)+'...';L[2]=t}
-  L=L.map(t=>{let u=t;while(!fits(u)&&u.length>4)u=u.slice(0,-2)+'...';return u});
+  let L=lines.slice(0,3);if(lines.length>3){let t=L[2]+'...';while(!fits(t)&&t.length>4)t=t.slice(0,-4)+'...';L[2]=t}
+  L=L.map(t=>{let u=t;while(!fits(u)&&u.length>4)u=u.slice(0,-4)+'...';return u});
   tx.textContent='';const lh=17,y0=4.5-(L.length-1)*lh/2;let wmax=0;
   if(tg){const t=document.createElementNS(ns,'tspan');t.setAttribute('class','tid');t.setAttribute('x',r+8);t.setAttribute('y',y0-15);t.textContent=id.toUpperCase();tx.appendChild(t)}
   L.forEach((t,i)=>{const e=document.createElementNS(ns,'tspan');e.setAttribute('class','lb');e.setAttribute('x',r+8);e.setAttribute('y',y0+i*lh);e.textContent=t;tx.appendChild(e);try{wmax=Math.max(wmax,e.getComputedTextLength())}catch(_){wmax=Math.max(wmax,t.length*7)}});

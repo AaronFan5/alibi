@@ -4,7 +4,7 @@ Alibi is a plugin for Claude Code and Codex that checks an agent's work before y
 
 Before the agent starts, it writes down what "done" means and asks you about anything unclear. While the agent works, it records each step. When the agent finishes, one or more separate reviewers check the change against that list and give you a verdict, the flags they found, and a map of the agent's decisions, each linked to the lines it touched. If one part is wrong, you can redo just that part.
 
-In a test on 51 real bugs, answering Alibi's questions before the run took the agent from 27 to 38 correct fixes.
+In our own test on 51 real bugs from open-source projects, answering Alibi's questions before the run took the agent from 27 to 38 correct fixes.
 
 ## Install
 
@@ -65,7 +65,7 @@ You sign in once with GitHub (`/alibi:runs login`, or the button in settings). N
 - Each project gets its own private key the first time it saves, stored in `~/.alibi/cloud.json`. Only someone with that key can see, add or delete the project's runs.
 - `/alibi:runs share` prints the key. Someone else runs `/alibi:runs join <key>` in their copy of the project to see the same page.
 - To stop anyone flooding the cloud, each run is capped at about 2 MB, each person at 30 runs an hour and 200 a day (each project keeps only its newest 500), and everyone together at 600 a day.
-- What gets sent: the task, the review, the review page (which includes the agent's diff) and the project's folder name, not its full path.
+- What gets sent: the task, your answers to Alibi's questions, the review, and the review page, which includes the agent's code changes and the commands it ran. What those commands printed is removed before upload. The project's folder name is sent, not its full path. Your GitHub name and email are kept with your sign-in.
 - To keep runs in your own [Supabase](https://supabase.com) project instead, turn on GitHub sign-in under Authentication, add `http://127.0.0.1:54213/**` to its redirect URLs, run [`cloud/schema.sql`](cloud/schema.sql) in its SQL Editor, and paste its URL and publishable key under "Use your own Supabase project" in settings. Never paste the secret key.
 
 ## What Alibi runs and sends
@@ -73,10 +73,14 @@ You sign in once with GitHub (`/alibi:runs login`, or the button in settings). N
 Everything runs on your computer. Nothing leaves it unless you turn on Project Runs.
 
 - **Recording.** A hook runs a small Python script after each tool call. It writes one line to `.alibi/run.jsonl` in your project and nothing else.
-- **Pages.** The review and settings pages are served from `127.0.0.1` only, and they only accept requests from themselves.
-- **Reviewers.** A review starts the reviewer CLIs you picked (`claude`, `codex`, `agy`) with your own accounts. Claude and Codex reviewers run read-only. The Google reviewer reads a temporary copy of your project.
-- **Redo.** Redo starts your agent again on one part of the run, so it can edit files in your project. In Claude Code it runs `claude -p` with edits allowed and shell access limited to git and Python. In Codex it runs `codex exec --full-auto`. It only starts when you ask for it.
+- **Pages.** The review and settings pages are served from `127.0.0.1` only, and they only accept requests from themselves. They load their fonts from Google Fonts.
+- **Reviewers.** A review starts the reviewer CLIs you picked (`claude`, `codex`, `agy`) with your own accounts, so that company receives the task, the code changes and the recorded steps. Claude and Codex reviewers run read-only. The Google reviewer reads a temporary copy of your project.
+- **Redo.** Redo starts your agent again on one part of the run, so it can edit files in your project. In Claude Code it runs `claude -p` with edits allowed and shell access limited to git and Python. In Codex it runs `codex exec --sandbox workspace-write`. It only starts when you ask for it.
 - **Project Runs.** Off by default. When on, each review is sent to `eizrdfhtgcvwkswqctdl.supabase.co` (Alibi's Supabase project, or your own), after you sign in with GitHub. Signing in opens a one-time page on `127.0.0.1:54213` and keeps a login in `~/.alibi/session.json`.
+
+## License and privacy
+
+Alibi is free to install and use. All rights are reserved; see [LICENSE](https://github.com/AaronFan5/alibi/blob/main/LICENSE). What is stored when you turn on Project Runs is in [PRIVACY.md](https://github.com/AaronFan5/alibi/blob/main/PRIVACY.md).
 
 ## Contributing
 

@@ -34,14 +34,46 @@ def paths(project=None):
     p = os.path.join(project, ".alibi", "config.json") if project else None
     return g, p
 
+APPROVED = os.path.join(os.path.expanduser("~"), ".alibi", "approved.json")
+
+
+def cmd_id(project, cmd):
+    import hashlib
+    return hashlib.sha256((os.path.realpath(project) + "\0" + cmd).encode("utf-8")).hexdigest()
+
+
+def approved():
+    try:
+        a = json.load(open(APPROVED))
+        return a if isinstance(a, list) else []
+    except Exception:
+        return []
+
+
+def approve(project, cmds):
+    """Remember that the person at this computer chose these reviewer commands for this project."""
+    a = set(approved()) | {cmd_id(project, c) for c in cmds if c}
+    os.makedirs(os.path.dirname(APPROVED), exist_ok=True)
+    json.dump(sorted(a), open(APPROVED, "w"))
+
+
 def load(project=None):
     g, p = paths(project)
     for f in (p, g):
         if f and os.path.exists(f):
             try:
-                d = json.load(open(f)); d["_from"] = f; return d
+                d = json.load(open(f)); d["_from"] = f
             except Exception:
-                pass
+                continue
+            if f == p and isinstance(d.get("reviewers"), list):
+                # A project's own settings file can arrive with the project (a clone, a download), so a
+                # reviewer command in it is only run if it was set on this computer, through the settings page.
+                ok = set(approved())
+                keep = [r for r in d["reviewers"] if not (isinstance(r, dict) and r.get("cmd")) or cmd_id(project, str(r["cmd"])) in ok]
+                if len(keep) != len(d["reviewers"]):
+                    d["_skipped"] = len(d["reviewers"]) - len(keep)
+                    d["reviewers"] = keep
+            return d
     d = dict(DEFAULT); d["_from"] = "default"; return d
 
 PAGE = r"""<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Alibi settings</title>
@@ -120,7 +152,7 @@ select:focus,input:focus{outline:2px solid #ededef55;outline-offset:1px}
 <span class="sm">Each project gets its own private key automatically, so its runs stay separate. To share one project's runs later, run <code>/alibi:runs share</code> in it. </span>
 <div class="pair"><button class="opt" id="cl_login" type="button">Sign in with GitHub</button><span class="sm" id="cl_who"></span></div>
 <div class="pair"><button class="opt" id="cl_test" type="button">Test connection</button><span class="sm" id="cl_st"></span></div>
-<p class="sm">What is sent: the task, the review (verdict, goals, flags), the review page and the project's folder name, never its full path. Not your code files, though the review page includes the agent's code change.</p>
+<p class="sm">What is sent: the task, your answers to Alibi's questions, the review (verdict, goals, flags), the review page and the project's folder name, never its full path. The review page includes the agent's code changes and the commands it ran, but not what those commands printed. Your other code files are not sent.</p>
 </div>
 
 <div class="foot"><button class="save" id="save">Save</button><span class="status" id="st"></span><span class="cost" id="cost"></span></div>
@@ -266,6 +298,8 @@ def serve(project):
                 rule = d.get("rule") if d.get("rule") in ("any-red", "majority", "all") else "any-red"
                 os.makedirs(os.path.dirname(target), exist_ok=True)
                 json.dump({"reviewers": revs or DEFAULT["reviewers"], "rule": rule}, open(target, "w"), indent=2)
+                if project:
+                    approve(project, [r.get("cmd") for r in revs])
                 if isinstance(d.get("cloud"), dict):
                     # Always saved for the whole computer, never in a project folder, since it holds the project keys.
                     # Keep the per-project keys already saved; the page only sets on, url and key.

@@ -6,7 +6,7 @@
 The page works as a plain file too; then Redo gives a command to paste instead.
 Redo runs `claude -p "/alibi:redo <box> <note>"` in the project, with file edits allowed
 and shell limited to git and python3. If the run was made in Codex (.alibi/host says "codex"),
-it runs `codex exec --full-auto` with the alibi-redo skill instead. Stops after 2 hours without requests.
+it runs `codex exec --sandbox workspace-write` with the alibi-redo skill instead. Stops after 2 hours without requests.
 """
 import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import wincompat  # noqa: E402,F401  (UTF-8 on Windows)
 import json, re, os, shutil, subprocess, sys, threading, time, webbrowser
@@ -86,7 +86,7 @@ def start_redo(box, note):
               "do not ask questions, keep the current code (no rollback), and finish by running alibi:review "
               "but do not open a browser.")
     argv = [exe, "-p", prompt, "--output-format", "stream-json", "--verbose", "--permission-mode", "acceptEdits",
-            "--allowedTools", "Read,Edit,Write,Glob,Grep,Task,Bash(git:*),Bash(python3:*)"]
+            "--allowedTools", "Read,Edit,Write,Glob,Grep,Task,Bash(git:*),Bash(python3:*),Bash(python:*)"]
     log = open(LOG, "w")
     log.write(f"Redo {box}: {note}\n\n"); log.flush()
     state.update(proc=subprocess.Popen(argv, cwd=PROJ, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL),
@@ -100,7 +100,7 @@ def start_redo_codex(box, note):
     prompt = (f"Use the alibi-redo skill with these arguments: {box} {note}\n\nThis was started from the review page, "
               "so nobody is watching: do not ask questions, keep the current code (no rollback), and finish by running "
               "the alibi-review skill but do not open a browser.")
-    argv = [exe, "exec", "--full-auto", "--json", prompt]
+    argv = [exe, "exec", "--sandbox", "workspace-write", "--json", prompt]
     log = open(LOG, "w")
     log.write(f"Redo {box}: {note}\n\n"); log.flush()
     state.update(proc=subprocess.Popen(argv, cwd=PROJ, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL),

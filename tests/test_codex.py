@@ -329,8 +329,8 @@ class TestRedoServer(unittest.TestCase):
                 break
             time.sleep(0.1)
         args = open(self.args).read().splitlines()
-        self.assertEqual(args[:3], ["exec", "--full-auto", "--json"])
-        self.assertIn("alibi-redo skill with these arguments: d1 use 3 places", args[3])
+        self.assertEqual(args[:4], ["exec", "--sandbox", "workspace-write", "--json"])
+        self.assertIn("alibi-redo skill with these arguments: d1 use 3 places", args[4])
         self.assertEqual(st["result"], "Redone.")
 
 

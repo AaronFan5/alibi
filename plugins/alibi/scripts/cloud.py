@@ -115,11 +115,28 @@ def read(d, name, default):
         return default
 
 
+def without_output(html):
+    """The review page as it is uploaded: the same page, minus what each command printed.
+    Command output is the likeliest place for a password or key to turn up, and the page reads fine without it."""
+    m = re.search(r'(<script id="data" type="application/json">)(.*?)(</script>)', html, flags=re.S)
+    if not m:
+        return html
+    try:
+        data = json.loads(m.group(2).replace("<\\/", "</"))
+        for s in data.get("steps") or []:
+            if isinstance(s, dict) and s.get("out"):
+                s["out"] = ""
+        blob = json.dumps(data).replace("</", "<\\/")
+    except Exception:
+        return ""  # can't be sure what is in it, so send no page
+    return html[:m.start(2)] + blob + html[m.end(2):]
+
+
 def row(d, c, key):
     d = os.path.abspath(d)
     brief = read(d, "brief.json", {}) or {}
     rev = read(d, "review.json", {}) or {}
-    html = read(d, "review.html", "") or ""
+    html = without_output(read(d, "review.html", "") or "")
     host = (read(d, "host", "") or "").strip() or "claude"
     panel = ", ".join(str(r.get("label") or r.get("model_label") or "") for r in rev.get("panel", []) if isinstance(r, dict))
     try:
