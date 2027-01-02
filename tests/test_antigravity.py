@@ -17,6 +17,12 @@ class TestGeneratedPlugin(unittest.TestCase):
         # Runs from the plugin folder, through cmd.exe on Windows: relative path, nothing shell-specific.
         self.assertEqual(cmd, "python3 ./scripts/log_step.py || python ./scripts/log_step.py")
 
+    def test_reviewer_tools_are_a_list_of_antigravity_tools(self):
+        t = open(os.path.join(AGY, "agents", "reviewer.md"), encoding="utf-8").read()
+        head = t.split("---")[1]
+        self.assertIn("tools:\n  - read_file\n  - run_command\n  - write_file\n", head)
+        self.assertNotIn("opus", head)
+
     def test_skills_are_written_for_antigravity(self):
         names = sorted(os.listdir(os.path.join(AGY, "skills")))
         self.assertEqual(names, ["alibi-config", "alibi-redo", "alibi-review", "alibi-runs", "alibi-start"])

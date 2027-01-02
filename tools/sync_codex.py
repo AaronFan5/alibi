@@ -50,7 +50,12 @@ def sync_antigravity(check):
     for f in sorted(os.listdir(os.path.join(SRC, "scripts"))):
         if f.endswith((".py", ".html")):
             want[os.path.join("scripts", f)] = open(os.path.join(SRC, "scripts", f), "rb").read()
-    want[os.path.join("agents", "reviewer.md")] = open(os.path.join(SRC, "agents", "reviewer.md"), "rb").read()
+    # Antigravity wants the tools as a YAML list with its own tool names, and has no "opus" model.
+    rev = open(os.path.join(SRC, "agents", "reviewer.md"), encoding="utf-8").read()
+    a, b = "model: opus\ntools: Read, Grep, Glob, Bash, Write\n", "tools:\n  - read_file\n  - run_command\n  - write_file\n"
+    if a not in rev:
+        raise SystemExit("agents/reviewer.md: frontmatter changed, update sync_antigravity")
+    want[os.path.join("agents", "reviewer.md")] = rev.replace(a, b, 1).encode("utf-8")
     want["README.md"] = open(os.path.join(ROOT, "README.md"), "rb").read()
     want["LICENSE"] = open(os.path.join(ROOT, "LICENSE"), "rb").read()
     want[os.path.join("assets", "icon.png")] = open(os.path.join(SRC, ".claude-plugin", "icon.png"), "rb").read()
