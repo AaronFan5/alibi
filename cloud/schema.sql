@@ -40,20 +40,41 @@ alter table public.runs enable row level security;
 revoke all on public.runs from anon, authenticated;
 
 -- Add one run. Returns its id.
+-- Limits, so someone with the public key can't flood the database (the free plan holds 500 MB):
+--   * one run is at most about 2 MB, and its review data at most 256 KB
+--   * each project: at most 30 runs an hour and 200 a day; only its newest 500 runs are kept
+--   * everyone together: at most 120 runs an hour and 600 a day
+--   * nothing is added once the database is over 400 MB
 create or replace function public.alibi_add_run(p jsonb) returns uuid
 language plpgsql security definer set search_path = public as $$
-declare new_id uuid;
+declare new_id uuid; k text := coalesce(p->>'project_key', '');
 begin
-  if length(coalesce(p->>'project_key', '')) < 24 then
-    raise exception 'project key too short';
+  if length(k) < 24 or length(k) > 100 then
+    raise exception 'project key must be 24 to 100 characters';
+  end if;
+  if length(coalesce(p->'review', '{}'::jsonb)::text) > 262144 then
+    raise exception 'review is too big (over 256 KB)';
+  end if;
+  if (select count(*) from runs where project_key = k and created_at > now() - interval '1 hour') >= 30
+     or (select count(*) from runs where project_key = k and created_at > now() - interval '1 day') >= 200 then
+    raise exception 'too many runs from this project, try again later';
+  end if;
+  if (select count(*) from runs where created_at > now() - interval '1 hour') >= 120
+     or (select count(*) from runs where created_at > now() - interval '1 day') >= 600 then
+    raise exception 'the cloud is busy, try again later';
+  end if;
+  if pg_database_size(current_database()) > 400 * 1024 * 1024 then
+    raise exception 'the cloud is full';
   end if;
   insert into runs (project_key, project, task, verdict, top_flag, host, panel, summary, review, html)
-  values (p->>'project_key', coalesce(p->>'project', ''), left(coalesce(p->>'task', ''), 2000),
+  values (k, left(coalesce(p->>'project', ''), 200), left(coalesce(p->>'task', ''), 2000),
           left(coalesce(p->>'verdict', ''), 40), left(coalesce(p->>'top_flag', ''), 1000),
           left(coalesce(p->>'host', ''), 40), left(coalesce(p->>'panel', ''), 500),
           left(coalesce(p->>'summary', ''), 20000), coalesce(p->'review', '{}'::jsonb),
           left(coalesce(p->>'html', ''), 2000000))
   returning id into new_id;
+  delete from runs where project_key = k and id in
+    (select id from runs where project_key = k order by created_at desc offset 500);
   return new_id;
 end $$;
 

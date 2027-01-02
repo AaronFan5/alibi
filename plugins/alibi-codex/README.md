@@ -60,6 +60,7 @@ Off by default. Turn it on in settings and each review is also saved online, so 
 
 - Each project gets its own private key the first time it saves, stored in `~/.alibi/cloud.json`. Only someone with that key can see, add or delete the project's runs.
 - `/alibi:runs share` prints the key. Someone else runs `/alibi:runs join <key>` in their copy of the project to see the same page.
+- To stop anyone flooding the cloud, each run is capped at about 2 MB, each project at 30 runs an hour and 200 a day (only its newest 500 are kept), and everyone together at 600 a day.
 - What gets sent: the task, the review, the review page (which includes the agent's diff) and the project's folder name, not its full path.
 - To keep runs in your own [Supabase](https://supabase.com) project instead, run [`cloud/schema.sql`](cloud/schema.sql) in its SQL Editor and paste its URL and publishable key under "Use your own Supabase project" in settings. Never paste the secret key.
 
