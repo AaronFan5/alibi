@@ -84,7 +84,7 @@ class TestCloudSaving(unittest.TestCase):
     def test_not_signed_in_saves_nothing(self):
         self.settings(signed_in=False)
         out = self.save()
-        self.assertIn("not signed in", out)
+        self.assertIn("sign in with GitHub once", out)
         self.assertEqual(self.fake.rows, [])
 
     def test_expired_login_is_renewed(self):
@@ -105,10 +105,26 @@ class TestCloudSaving(unittest.TestCase):
         r = run([PY, "-c", code], env=self.p.env())
         self.assertIn("https://eizrdfhtgcvwkswqctdl.supabase.co False", r.stdout, r.stderr)
 
-    def test_off_by_default_sends_nothing(self):
+    def test_on_by_default_but_sends_nothing_until_signed_in(self):
         out = self.save()
         self.assertEqual(self.fake.calls, [])
-        self.assertNotIn("cloud", out.lower())
+        self.assertIn("sign in with GitHub once", out)
+        self.assertIn("Nothing was sent.", out)
+        self.save(); self.save()
+        self.assertNotIn("sign in", self.save())  # a hint, not a nag: shown three times, then never
+
+    def test_on_by_default_once_signed_in(self):
+        self.settings()
+        f = os.path.join(self.p.tmp, ".alibi", "cloud.json")
+        c = json.load(open(f)); del c["on"]; json.dump(c, open(f, "w"))
+        self.assertIn("Saved to the cloud.", self.save())
+        self.assertEqual(len(self.fake.rows), 1)
+
+    def test_turned_off_sends_nothing_and_says_nothing(self):
+        self.settings(on=False)
+        out = self.save()
+        self.assertEqual(self.fake.calls, [])
+        self.assertNotIn("cloud", out.lower()); self.assertNotIn("Project Runs", out)
 
     def test_save_sends_the_run(self):
         self.settings()

@@ -15,7 +15,7 @@ Settings live in ~/.alibi/cloud.json (set them on the /alibi:config page):
 Runs go to Alibi's own cloud unless you add "url" and "key" for a Supabase project of your own.
 Every project gets its own random key the first time it saves a run. Only someone with a
 project's key can add or read that project's runs. The database side is cloud/schema.sql
-in the Alibi repo. Off by default. Uses only the Python standard library."""
+in the Alibi repo. On unless turned off in settings, and nothing is sent before the user signs in with GitHub. Uses only the Python standard library."""
 import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import wincompat  # noqa: E402,F401  (UTF-8 on Windows)
 import json, os, re, secrets, sys, urllib.error, urllib.request
 
@@ -49,7 +49,8 @@ def settings():
 
 
 def ready(c):
-    return bool(c.get("on") and c.get("url") and c.get("key"))
+    # On unless it was turned off in settings. Nothing is sent until the user signs in with GitHub.
+    return bool(c.get("on", True) and c.get("url") and c.get("key"))
 
 
 def new_project_key():
@@ -85,7 +86,7 @@ def project_key(c, d, create=True):
     return k
 
 
-NOT_SIGNED_IN = "not signed in: run /alibi:runs login (or $alibi-runs login in Codex) to sign in with GitHub"
+NOT_SIGNED_IN = "not signed in: run /alibi:runs login ($alibi-runs login in Codex, /alibi-runs login in Antigravity) to sign in with GitHub"
 
 
 def call(c, fn, args, timeout=20):
@@ -158,6 +159,21 @@ def upload(d, quiet=False):
     c = settings()
     if not ready(c):
         return None  # cloud saving is off: nothing to do, say nothing
+    import auth
+    if not auth.token(c):
+        # Not signed in: nothing leaves this computer. Say how to get the project's page, the first three times only.
+        seen = os.path.join(os.path.dirname(PATH), "cloud-hint")
+        try:
+            n = int(open(seen).read().strip() or 0) if os.path.exists(seen) else 0
+            if n >= 3:
+                return None
+            os.makedirs(os.path.dirname(seen), exist_ok=True)
+            open(seen, "w").write(str(n + 1))
+        except (OSError, ValueError):
+            pass
+        print("Project Runs: sign in with GitHub once (/alibi:runs login, $alibi-runs login in Codex, /alibi-runs login in Antigravity) "
+              "to keep this project's runs online. Nothing was sent. You can turn this off in Alibi's settings.")
+        return None
     code, out = call(c, "alibi_add_run", {"p": row(d, c, project_key(c, d))})
     if code in (200, 201, 204):
         print("Saved to the cloud.")
@@ -168,7 +184,7 @@ def upload(d, quiet=False):
 
 def need(c):
     if not ready(c):
-        sys.exit("Cloud saving is off or not set up. Turn it on in the Alibi settings (/alibi:config, or $alibi-config in Codex), under Project Runs.")
+        sys.exit("Project Runs is turned off. Turn it on in the Alibi settings (/alibi:config, $alibi-config in Codex, /alibi-config in Antigravity), under Project Runs.")
 
 
 def main(argv):
@@ -184,7 +200,7 @@ def main(argv):
             if not k:
                 sys.exit("This project hasn't saved a run to the cloud yet, so it has no key.")
             print(k)
-            print("Anyone with this key can see and add to this project's runs. Share it only with people you trust.", file=sys.stderr)
+            print("Anyone with this key who is signed in can see, add and delete this project's runs. Share it only with people you trust.", file=sys.stderr)
             return
         if cmd == "list":
             if not k:
@@ -229,7 +245,7 @@ def main(argv):
             import webbrowser
             open_url = webbrowser.open
         s = auth.login(c, open_url)
-        print(f"Signed in as {s['login'] or 'your GitHub account'}. Cloud saving {'is on' if c.get('on') else 'is still off: turn it on in the Alibi settings'}.")
+        print(f"Signed in as {s['login'] or 'your GitHub account'}. Project Runs {'is on' if c.get('on', True) else 'is turned off: turn it on in the Alibi settings'}.")
     elif cmd == "logout":
         import auth
         print("Signed out on this computer." if auth.logout() else "You weren't signed in.")

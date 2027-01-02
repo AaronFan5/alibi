@@ -12,14 +12,14 @@ A review starts the reviewer tools you chose (Claude Code, Codex, Antigravity, o
 your own accounts. Each one receives the task, the code changes and the recorded steps, under that company's
 own terms. Alibi never sees your keys or logins for them.
 
-## Project Runs (optional, off by default)
+## Project Runs
 
-If you turn on Project Runs and sign in with GitHub, each review is saved to Alibi's database, hosted by
-Supabase:
+Nothing is sent until you sign in with GitHub. Once you do, each review is saved to Alibi's database, hosted by
+Supabase, until you sign out or turn Project Runs off in Alibi's settings:
 
 - the task, your answers to Alibi's questions, the verdict, goals and flags;
 - the review page, which includes the agent's code changes and the commands it ran. What those commands
-  printed is removed before upload;
+  printed is removed from the page before upload, though a reviewer's notes may quote a line of it;
 - the project's folder name (not its full path), the tool used and the reviewers' names;
 - your GitHub user name, email address and account ID, which Supabase keeps with your sign-in.
 

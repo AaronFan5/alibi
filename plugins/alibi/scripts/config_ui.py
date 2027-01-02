@@ -141,7 +141,7 @@ select:focus,input:focus{outline:2px solid #ededef55;outline-offset:1px}
 <div class="opts" id="rule"></div>
 
 <h2>Project Runs</h2>
-<p class="hint">Off by default. When it's on, every review is also saved to Alibi's cloud, and each of your projects gets its own private Project Runs page listing every run (<code>/alibi:runs cloud</code>). Runs always stay on this computer too.</p>
+<p class="hint">On by default. Once you sign in with GitHub, every review is also saved to Alibi's cloud, and each of your projects gets its own private Project Runs page listing every run (<code>/alibi:runs cloud</code>). Runs always stay on this computer too.</p>
 <div class="card cl">
 <label class="chk"><input type="checkbox" id="cl_on"> Save every review to the cloud</label>
 <details id="cl_adv"><summary class="sm" style="cursor:pointer">Use your own Supabase project instead (advanced)</summary>
@@ -200,7 +200,7 @@ function draw(){
  document.querySelectorAll('#rule .opt').forEach(b=>b.onclick=()=>{C.rule=b.dataset.v;draw()});
 }
 $('add').onclick=()=>{C.reviewers.push({kind:'claude',model:'sonnet'});draw()};
-const CL=C._cloud||{};$('cl_on').checked=!!CL.on;$('cl_url').value=CL.url||'';$('cl_key').value=CL.key||'';if(CL.url)$('cl_adv').open=true;
+const CL=C._cloud||{};$('cl_on').checked=CL.on!==false;$('cl_url').value=CL.url||'';$('cl_key').value=CL.key||'';if(CL.url)$('cl_adv').open=true;
 const who=w=>{$('cl_who').textContent=w?'Signed in as '+w+'.':'Not signed in. You need to sign in before anything is saved to the cloud.';$('cl_login').textContent=w?'Switch account':'Sign in with GitHub'};who(C._who);
 $('cl_login').onclick=async()=>{$('cl_who').textContent='Finish signing in in the tab that just opened…';try{const r=await fetch('/cloud-login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(cloud())});const t=await r.text();if(r.ok)who(t);else $('cl_who').textContent=t}catch(e){$('cl_who').textContent='Could not sign in.'}};
 const cloud=()=>({on:$('cl_on').checked,url:$('cl_url').value.trim(),key:$('cl_key').value.trim()});

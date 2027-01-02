@@ -59,7 +59,7 @@ def save(d):
     index(d)
     build_all()
     print(os.path.join(d, "runs", "index.html"))
-    try:  # also send it to the team's cloud project, if that is turned on in settings (off by default)
+    try:  # also send it to the team's cloud project, unless that is turned off in settings (nothing is sent before sign-in)
         import cloud
         cloud.upload(d)
     except Exception as e:
