@@ -79,7 +79,10 @@ async function openRun(id){
  const r=await rpc(s,'alibi_get_run',{project_key:s.project_key,run_id:id});
  const [x]=await r.json();
  const page=x&&x.html?x.html:`<pre style="font:14px monospace;white-space:pre-wrap;padding:24px">${esc((x&&x.summary)||'No review page was saved for this run.')}</pre>`;
- w.location=URL.createObjectURL(new Blob([page],{type:'text/html'}));
+ // A saved page could come from anyone with this project's key, so it runs in a sandbox
+ // where it can't read this page's sign-in or key.
+ const wrap=`<!doctype html><meta charset="utf-8"><title>Alibi run</title><style>html,body{margin:0;height:100%;background:#0a0a0b}iframe{border:0;width:100%;height:100%;display:block}</style><iframe sandbox="allow-scripts allow-popups" srcdoc="${esc(page)}"></iframe>`;
+ w.opener=null;w.location=URL.createObjectURL(new Blob([wrap],{type:'text/html'}));
 }
 $('go').onclick=load;$('q').oninput=draw;
 if($('url').value&&$('key').value&&$('pk').value)load();
