@@ -144,7 +144,7 @@ def build(d):
 
     L.append("")
     L.append(f"To change part of the run, type `{redo} <box id> <what is wrong>`, for example `{redo} {(nodes[0]['id'] if nodes else 'g1')} keep the old error message`.")
-    L.append(f"Full map: `{os.path.join(os.path.basename(os.path.abspath(d)), 'review.html')}`")
+    L.append(f"Full map: `{os.path.join(os.path.abspath(d), 'review.html')}`")
     return "\n".join(L)
 
 

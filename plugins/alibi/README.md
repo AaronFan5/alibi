@@ -31,6 +31,8 @@ Antigravity:
 agy plugin install https://github.com/AaronFan5/alibi/tree/main/plugins/alibi-antigravity
 ```
 
+To update Alibi in Antigravity, close Antigravity first, then run the install command again.
+
 You need Python 3 and git. On Windows, install Python from [python.org](https://www.python.org/downloads/) and tick "Add python.exe to PATH". The `python` command that comes with Windows only opens the Microsoft Store.
 
 ## Usage

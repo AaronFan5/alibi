@@ -45,6 +45,15 @@ def save(d):
     d = os.path.abspath(d)
     project = os.path.dirname(d)
     run_id = time.strftime("%Y%m%d-%H%M%S")
+    # Saving the same review again (a retry after a blocked first try) reuses its archive, not a second copy.
+    try:
+        last = sorted(x for x in os.listdir(os.path.join(d, "runs")) if os.path.isdir(os.path.join(d, "runs", x)))[-1]
+        same = lambda f: os.path.exists(os.path.join(d, f)) and os.path.exists(os.path.join(d, "runs", last, f)) and \
+            open(os.path.join(d, f), "rb").read() == open(os.path.join(d, "runs", last, f), "rb").read()
+        if same("review.json") and same("run.jsonl"):
+            run_id = last
+    except (OSError, IndexError):
+        pass
     dest = os.path.join(d, "runs", run_id)
     os.makedirs(dest, exist_ok=True)
     for f in KEEP:
@@ -56,8 +65,11 @@ def save(d):
     index(d)
     try:
         os.makedirs(HOME_DIR, exist_ok=True)
+        page = os.path.join(dest, "review.html")
+        listed = os.path.exists(os.path.join(HOME_DIR, "runs.jsonl")) and any(
+            json.dumps(page)[1:-1] in l for l in open(os.path.join(HOME_DIR, "runs.jsonl"), encoding="utf-8", errors="replace"))
         with open(os.path.join(HOME_DIR, "runs.jsonl"), "a") as f:
-            f.write(json.dumps({**s, "page": os.path.join(dest, "review.html")}) + "\n")
+            if not listed: f.write(json.dumps({**s, "page": os.path.join(dest, "review.html")}) + "\n")
         build_all()
     except OSError as e:
         # An agent's sandbox can block writing outside the project. The run is still kept in the project.

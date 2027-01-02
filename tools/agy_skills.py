@@ -10,6 +10,13 @@ WHERE = ("**Where Alibi's scripts are:** this file is `<PLUGIN>/skills/{name}/SK
          "(when installed with `agy plugin install`, it is `~/.gemini/config/plugins/alibi`): ")
 
 
+SANDBOX = ("**Sandbox:** Antigravity may run commands in a sandbox that blocks the network, the home folder, the browser and other "
+           "programs such as reviewer CLIs, sometimes without an error. These Alibi commands need them, so run them outside the sandbox "
+           "from the first try (`BypassSandbox: true` on `run_command`; the user is asked to approve): `run.py begin`, `run.py diff`, "
+           "`run.py panel`, `runs.py save`, `openurl.py`, `cloud.py`, `config_ui.py`. If the user declines one, say which step was skipped "
+           "and carry on. Never report a review as complete if `run.py diff` or `run.py panel` failed.")
+
+
 def convert(name, text):
     keep = {"OpenAI via Codex CLI": "\0A\0", "/alibi:redo": "\0B\0", "/alibi:runs": "\0C\0"}
     for k, v in keep.items():
@@ -23,6 +30,7 @@ def convert(name, text):
                         "Don't start Alibi's local server here: a program that a command leaves running may be stopped when the command ends, so its link would stop working.")
     text = text.replace("**Where Alibi's scripts are:** this file is `<PLUGIN>/skills/%s/SKILL.md`. Below, `<PLUGIN>` means that plugin folder: " % name,
                         WHERE.format(name=name))
+    text = text.replace("\n**Python:**", "\n" + SANDBOX + "\n\n**Python:**", 1)
     text = text.replace("--host codex", "--host antigravity").replace("$alibi-", "/alibi-")
     text = text.replace("otherwise Codex reviews instead", "otherwise Antigravity reviews instead")
     text = text.replace("Codex", "Antigravity")

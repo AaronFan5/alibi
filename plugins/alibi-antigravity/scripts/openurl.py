@@ -42,4 +42,5 @@ if __name__ == "__main__":
     if not open_url(url):
         print("Could not open a browser. Open this yourself: " + url)
     else:
-        print("Opened " + url)
+        # A browser can fail to appear without an error (an agent's sandbox, a remote session), so always give the path.
+        print("Opened " + url + "\nIf no page appeared, open it yourself: " + (target if "://" in target else os.path.abspath(target)))

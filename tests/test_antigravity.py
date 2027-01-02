@@ -144,3 +144,19 @@ class TestSandboxedAgent(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("Saved in this project only", r.stdout)
         self.assertTrue(os.listdir(os.path.join(d, "runs")))
+
+    def test_saving_the_same_review_twice_keeps_one_copy(self):
+        d = os.path.join(self.proj, ".alibi"); os.makedirs(d, exist_ok=True)
+        json.dump({"verdict": "OK"}, open(os.path.join(d, "review.json"), "w"))
+        open(os.path.join(d, "run.jsonl"), "w").write('{"tool": "run_command"}\n')
+        open(os.path.join(d, "review.html"), "w").write("<html></html>")
+        blocked = os.path.join(self.tmp, "a-file"); open(blocked, "w").close()
+        self.run_py("runs.py", "save", ".alibi", env=dict(self.env, HOME=blocked, USERPROFILE=blocked))  # blocked first try
+        import time; time.sleep(1.1)
+        r = self.run_py("runs.py", "save", ".alibi")  # the retry outside the sandbox
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.run_py("runs.py", "save", ".alibi")
+        runs = [x for x in os.listdir(os.path.join(d, "runs")) if os.path.isdir(os.path.join(d, "runs", x))]
+        self.assertEqual(len(runs), 1)
+        listed = open(os.path.join(self.tmp, ".alibi", "runs.jsonl")).read().splitlines()
+        self.assertEqual(len(listed), 1)

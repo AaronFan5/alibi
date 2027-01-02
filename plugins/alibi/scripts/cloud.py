@@ -143,7 +143,7 @@ def row(d, c, key):
     try:
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         import summary as S
-        text = S.build(d)
+        text = S.build(d).replace(os.path.dirname(d) + os.sep, "")  # no full paths in the cloud (they can hold a user name)
     except Exception:
         text = ""
     task = re.sub(r"\s*\(full report in [^)]*\)\s*$", "", brief.get("task", ""), flags=re.I)

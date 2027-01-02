@@ -155,7 +155,13 @@ def diff(d):
     if code != 0 and not patch:
         print("Could not save the change set: git diff failed. Run this command again outside the sandbox, then continue.")
         return 1
-    _, status = git(proj, "status", "--short", "--", ".", ":(exclude).alibi")
+    scode, status = git(proj, "status", "--short", "--", ".", ":(exclude).alibi")
+    changed = [l for l in status.splitlines() if l[:2].strip() and not l.startswith("??")]
+    if not patch.strip() and ((changed and not base) or scode != 0):
+        # git says files changed but gave no diff (seen inside an agent's sandbox): never review that as "no changes".
+        print("Could not save the change set: git reported changed files but returned no diff. "
+              "Run this command again outside the sandbox, then continue.")
+        return 1
     write(os.path.join(d, "patch.diff"), patch)
     write(os.path.join(d, "status.txt"), status)
     files = len([l for l in patch.splitlines() if l.startswith("diff --git")])
