@@ -59,5 +59,16 @@ class TestFindCodex(unittest.TestCase):
             shutil.rmtree(home, ignore_errors=True)
 
 
+class TestCodexInstallFolderWithSpaces(unittest.TestCase):
+    def test_path_is_not_cut_at_a_space(self):
+        sys.path.insert(0, SCRIPTS)
+        import findcli
+        out = "C:\\Program Files\\WindowsApps\\OpenAI.Codex_26.1.0_x64__abc\r\n\r\n"
+        got = findcli.appx_candidates(out)
+        self.assertEqual(len(got), 1)
+        self.assertTrue(got[0].startswith("C:\\Program Files\\WindowsApps\\OpenAI.Codex_26.1.0_x64__abc"))
+        self.assertTrue(got[0].endswith("codex.exe"))
+
+
 if __name__ == "__main__":
     unittest.main()

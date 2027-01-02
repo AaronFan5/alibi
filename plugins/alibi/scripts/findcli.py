@@ -7,6 +7,12 @@ but that copy often lacks the helper it needs to run commands, so it is only a l
 import glob, os, shutil, subprocess, sys
 
 
+def appx_candidates(text):
+    """codex.exe inside each install folder PowerShell printed, one folder per line.
+    The folder is under "C:\\Program Files", so a line must never be split at its spaces."""
+    return [os.path.join(line.strip(), "app", "resources", "codex.exe") for line in text.splitlines() if line.strip()]
+
+
 def find_codex():
     exe = shutil.which("codex")
     if exe:
@@ -15,8 +21,7 @@ def find_codex():
         try:
             r = subprocess.run(["powershell", "-NoProfile", "-Command", "(Get-AppxPackage OpenAI.Codex).InstallLocation"],
                                capture_output=True, text=True, timeout=20)
-            for loc in r.stdout.split():
-                p = os.path.join(loc.strip(), "app", "resources", "codex.exe")
+            for p in appx_candidates(r.stdout):
                 if os.path.isfile(p):
                     return p
         except Exception:
