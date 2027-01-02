@@ -44,6 +44,13 @@ create index if not exists runs_user_created on public.runs (user_id, created_at
 alter table public.runs enable row level security;
 revoke all on public.runs from anon, authenticated;
 
+-- True only for someone signed in with GitHub. An email sign-up doesn't count, so even if the
+-- Email provider is left on, nobody can get in with a throwaway address.
+create or replace function public.alibi_signed_in() returns boolean
+language sql stable set search_path = public as $$
+  select auth.uid() is not null and coalesce(auth.jwt() -> 'app_metadata' ->> 'provider', '') = 'github';
+$$;
+
 -- Add one run. Returns its id.
 -- Limits, so someone with the public key can't flood the database (the free plan holds 500 MB):
 --   * one run is at most about 2 MB, and its review data at most 256 KB
@@ -55,8 +62,8 @@ create or replace function public.alibi_add_run(p jsonb) returns uuid
 language plpgsql security definer set search_path = public as $$
 declare new_id uuid; k text := coalesce(p->>'project_key', ''); me uuid := auth.uid();
 begin
-  if me is null then
-    raise exception 'sign in first';
+  if not alibi_signed_in() then
+    raise exception 'sign in with GitHub first';
   end if;
   if length(k) < 24 or length(k) > 100 then
     raise exception 'project key must be 24 to 100 characters';
@@ -94,7 +101,7 @@ returns table (id uuid, created_at timestamptz, project text, task text, verdict
 language sql stable security definer set search_path = public as $$
   select r.id, r.created_at, r.project, r.task, r.verdict, r.top_flag, r.host, r.panel
   from runs r
-  where auth.uid() is not null and length(alibi_list_runs.project_key) >= 24 and r.project_key = alibi_list_runs.project_key
+  where alibi_signed_in() and length(alibi_list_runs.project_key) >= 24 and r.project_key = alibi_list_runs.project_key
   order by r.created_at desc
   limit least(greatest(max_rows, 1), 1000)
 $$;
@@ -104,7 +111,7 @@ create or replace function public.alibi_get_run(project_key text, run_id uuid)
 returns table (html text, summary text, review jsonb)
 language sql stable security definer set search_path = public as $$
   select r.html, r.summary, r.review from runs r
-  where auth.uid() is not null and length(alibi_get_run.project_key) >= 24 and r.project_key = alibi_get_run.project_key and r.id = run_id
+  where alibi_signed_in() and length(alibi_get_run.project_key) >= 24 and r.project_key = alibi_get_run.project_key and r.id = run_id
 $$;
 
 -- Delete one run. Needs the project's key, like reading it.
@@ -112,7 +119,7 @@ create or replace function public.alibi_delete_run(project_key text, run_id uuid
 returns int
 language sql volatile security definer set search_path = public as $$
   with d as (delete from runs r
-    where auth.uid() is not null and length(alibi_delete_run.project_key) >= 24 and r.project_key = alibi_delete_run.project_key and r.id = run_id
+    where alibi_signed_in() and length(alibi_delete_run.project_key) >= 24 and r.project_key = alibi_delete_run.project_key and r.id = run_id
     returning 1)
   select count(*)::int from d
 $$;

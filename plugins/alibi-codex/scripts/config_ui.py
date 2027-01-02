@@ -8,6 +8,7 @@ import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abs
 import json, os, sys, threading, webbrowser
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import cloud
+from localonly import local_host, own_page
 
 DEFAULT = {"reviewers": [{"kind": "claude", "model": "auto"}], "rule": "any-red"}
 EFFORTS = ("low", "medium", "high", "xhigh", "max")
@@ -169,10 +170,10 @@ function draw(){
 $('add').onclick=()=>{C.reviewers.push({kind:'claude',model:'sonnet'});draw()};
 const CL=C._cloud||{};$('cl_on').checked=!!CL.on;$('cl_url').value=CL.url||'';$('cl_key').value=CL.key||'';if(CL.url)$('cl_adv').open=true;
 const who=w=>{$('cl_who').textContent=w?'Signed in as '+w+'.':'Not signed in. You need to sign in before anything is saved to the cloud.';$('cl_login').textContent=w?'Switch account':'Sign in with GitHub'};who(C._who);
-$('cl_login').onclick=async()=>{$('cl_who').textContent='Finish signing in in the tab that just opened…';try{const r=await fetch('/cloud-login',{method:'POST',body:JSON.stringify(cloud())});const t=await r.text();if(r.ok)who(t);else $('cl_who').textContent=t}catch(e){$('cl_who').textContent='Could not sign in.'}};
+$('cl_login').onclick=async()=>{$('cl_who').textContent='Finish signing in in the tab that just opened…';try{const r=await fetch('/cloud-login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(cloud())});const t=await r.text();if(r.ok)who(t);else $('cl_who').textContent=t}catch(e){$('cl_who').textContent='Could not sign in.'}};
 const cloud=()=>({on:$('cl_on').checked,url:$('cl_url').value.trim(),key:$('cl_key').value.trim()});
-$('cl_test').onclick=async()=>{$('cl_st').textContent='Testing…';try{const r=await fetch('/cloud-test',{method:'POST',body:JSON.stringify(cloud())});$('cl_st').textContent=await r.text()}catch(e){$('cl_st').textContent='Could not test.'}};
-$('save').onclick=async()=>{const out={reviewers:C.reviewers.map(r=>{const o={...r};delete o._other;return o}),rule:C.rule,cloud:cloud()};const r=await fetch('/save',{method:'POST',body:JSON.stringify(out)});$('st').textContent=r.ok?'Saved. You can close this tab.':'Could not save.'};
+$('cl_test').onclick=async()=>{$('cl_st').textContent='Testing…';try{const r=await fetch('/cloud-test',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(cloud())});$('cl_st').textContent=await r.text()}catch(e){$('cl_st').textContent='Could not test.'}};
+$('save').onclick=async()=>{const out={reviewers:C.reviewers.map(r=>{const o={...r};delete o._other;return o}),rule:C.rule,cloud:cloud()};const r=await fetch('/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(out)});$('st').textContent=r.ok?'Saved. You can close this tab.':'Could not save.'};
 draw();
 </script></body></html>"""
 
@@ -220,11 +221,15 @@ def serve(project):
     class H(BaseHTTPRequestHandler):
         def log_message(self, *a): pass
         def do_GET(self):
+            if not local_host(self.headers):
+                self.send_response(403); self.end_headers(); return
             b = page.encode(); self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8"); self.send_header("Content-Length", str(len(b)))
             self.end_headers(); self.wfile.write(b)
         def do_POST(self):
-            if self.path == "/cloud-test" and self.headers.get("Host", "").split(":")[0] in ("127.0.0.1", "localhost"):
+            if not own_page(self.headers):
+                self.send_response(403); self.end_headers(); return
+            if self.path == "/cloud-test":
                 try:
                     c = clean_cloud(json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0)))))
                     c["on"] = True
@@ -233,7 +238,7 @@ def serve(project):
                     msg = f"Could not test: {e}"
                 b = msg.encode("utf-8"); self.send_response(200)
                 self.send_header("Content-Type", "text/plain; charset=utf-8"); self.end_headers(); self.wfile.write(b); return
-            if self.path == "/cloud-login" and self.headers.get("Host", "").split(":")[0] in ("127.0.0.1", "localhost"):
+            if self.path == "/cloud-login":
                 try:
                     import auth
                     c = clean_cloud(json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0)))))
@@ -246,7 +251,7 @@ def serve(project):
                     code, msg = 400, str(e) or "Could not sign in."
                 b = msg.encode("utf-8"); self.send_response(code)
                 self.send_header("Content-Type", "text/plain; charset=utf-8"); self.end_headers(); self.wfile.write(b); return
-            if self.path != "/save" or self.headers.get("Host", "").split(":")[0] not in ("127.0.0.1", "localhost"):
+            if self.path != "/save":
                 self.send_response(403); self.end_headers(); return
             try:
                 d = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))

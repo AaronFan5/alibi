@@ -12,6 +12,7 @@ import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abs
 import json, re, os, shutil, subprocess, sys, threading, time, webbrowser
 from findcli import find_codex  # noqa: E402
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from localonly import own_page
 
 args = [a for a in sys.argv[1:] if not a.startswith("--")]
 D = os.path.abspath(args[0] if args else ".alibi")
@@ -129,7 +130,7 @@ class H(BaseHTTPRequestHandler):
         self.send(404, "{}")
     def do_POST(self):
         state["last"] = time.time()
-        if not self.local() or self.path != "/alibi/redo": return self.send(403, "{}")
+        if not own_page(self.headers) or self.path != "/alibi/redo": return self.send(403, "{}")
         try:
             d = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
             box = str(d.get("box", ""))

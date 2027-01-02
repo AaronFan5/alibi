@@ -1,3 +1,4 @@
+import urllib.error
 #!/usr/bin/env python3
 """Tests for Alibi's Codex support. No Codex account needed: they use a sample Codex
 session log and fake `codex`/`claude` commands.
@@ -301,6 +302,19 @@ class TestRedoServer(unittest.TestCase):
 
     def get(self, path):
         return json.loads(urllib.request.urlopen(self.url.rstrip("/") + path).read())
+
+    def test_other_websites_cannot_start_a_redo(self):
+        body = json.dumps({"box": "d1", "note": "do something bad"}).encode()
+        for headers in ({"Content-Type": "text/plain", "Origin": "https://evil.example"},
+                        {"Content-Type": "application/json", "Origin": "https://evil.example"},
+                        {"Content-Type": "application/json", "Sec-Fetch-Site": "cross-site"},
+                        {"Content-Type": "text/plain"}):
+            req = urllib.request.Request(self.url.rstrip("/") + "/alibi/redo", data=body, headers=headers, method="POST")
+            with self.assertRaises(urllib.error.HTTPError) as e:
+                urllib.request.urlopen(req)
+            self.assertEqual(e.exception.code, 403, headers)
+        self.assertFalse(self.get("/alibi/status")["running"])
+        self.assertFalse(os.path.exists(self.args))
 
     def test_redo_starts_codex(self):
         st = self.get("/alibi/status")
