@@ -42,7 +42,7 @@ Follow these phases in order. Do not skip phase 1.
 
 Work as you normally would. Treat the goals in `.alibi/brief.json` as the requirements (`g1`, `g2`, ...): make each one true and check it. Before each command, say in one short sentence why you are running it (the review page shows the steps).
 
-Draw the map while you work. The user can open `.alibi/review.html` at any time and watch it grow. Use `python3 "<PLUGIN>/scripts/mapnote.py"` (written `$M` below; always type the full command, `$M` is only shorthand here):
+Draw the map while you work. The user can open `.alibi/review.html` at any time and watch it grow. Use `python3 "<PLUGIN>/scripts/mapnote.py"` (written `$M` below). In PowerShell put the text in single quotes, because double quotes eat anything after a `$` ("$5 off" becomes " off"):
 - Right before an edit that carries a real choice, note it: `$M decide "Return NaN for object min/max when any value is missing" --for g3`. Use `--for` with the goal ids it serves, or nothing if it serves only the task. Keep it to one plain sentence a user can judge. Note choices, not every keystroke: usually 2-8 per run.
 - After you run something that shows a decision works (or doesn't), note it: `$M check "dask bool array with NaN: min gives NaN" --verifies d2 --result pass` (or `--result fail`). Report a failing check honestly, then fix or explain.
 - Before you finish, run `$M show`. It lists every goal with its decisions and checks. Any goal marked NOT CHECKED or FAILING needs a real check now. If you truly can't check it, say so in your final message. Don't paper over it.

@@ -512,6 +512,7 @@ const cut=(s,n)=>s.length>n?s.slice(0,n-1)+'...':s;
 $('task').innerHTML='<span class="lbl">Task</span>'+md(String(D.task||'').replace(/\s*\(full report in [^)]*\)\s*$/i,''));
 const band=$('band');const vp=$('vpill');$('crumb').textContent=D.project||'';
 if(D.live){band.className='band live';vp.className='pill grey';vp.textContent='Running';$('verdict').textContent='Running';$('top').textContent='The agent adds to this map as it works. The independent review runs when it finishes.'}
+else if(D.verdict==='NO REVIEW'){band.className='band live';vp.className='pill grey';vp.textContent='Not reviewed';$('verdict').textContent='Not Reviewed';$('top').innerHTML=md(D.top||'No reviewer could run.')}
 else{const ok=D.verdict==='OK';band.className='band '+(ok?'ok':'risk');vp.className='pill '+(ok?'green':'red');vp.innerHTML=ok?'OK':'<i class="dot"></i>At Risk';$('verdict').innerHTML=ok?'Looks Right':'At Risk<svg class="wi" viewBox="0 0 24 24" aria-label="warning"><path d="M12 3 2 20h20L12 3z" fill="currentColor"/><path d="M12 9v5" stroke="#0a0a0b" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="17.2" r="1.3" fill="#0a0a0b"/></svg>';$('top').innerHTML=md(D.top||'')}
 const shown=ans.filter(a=>a.colour==='green').length;
 $('stats').innerHTML=[[shown+'/'+ans.length,'goals shown working'],[dec.length,'decisions'],[chk.length,'checks'],[D.steps.length,'steps']].map(([b,t])=>`<div class="stat"><div class="big">${esc(b)}</div><span>${esc(t)}</span></div>`).join('');
@@ -534,7 +535,7 @@ function thread(id){const n=byId[id],s=new Set([id]);const up=x=>byId[x].links_t
 // tree layout: task -> your answers -> decisions -> checks (left to right)
 const R={root:9,answer:13,decision:9,check:6};
 const kids={},parent={};const add=(p,c)=>{(kids[p]=kids[p]||[]).push(c);parent[c]=p};
-const ROOT={id:'task',kind:'root',text:'The task',colour:D.live?'grey':(D.verdict==='OK'?'green':'red'),links_to:[]};
+const ROOT={id:'task',kind:'root',text:'The task',colour:(D.live||D.verdict==='NO REVIEW')?'grey':(D.verdict==='OK'?'green':'red'),links_to:[]};
 const T={task:ROOT,...byId};
 ans.forEach(a=>add('task',a.id));
 dec.forEach(d=>{const a=d.links_to.find(x=>byId[x]&&byId[x].kind==='answer');add(a||'other',d.id)});

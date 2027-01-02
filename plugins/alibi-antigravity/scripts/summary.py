@@ -67,7 +67,9 @@ def build(d):
 
     L = []
     v = rev.get("verdict")
-    if v:
+    if str(v).upper() == "NO REVIEW":
+        L.append("**Alibi review: not reviewed** (no reviewer could run)")
+    elif v:
         head = "Looks right" if str(v).upper() == "OK" else "AT RISK"
         L.append(f"**Alibi review: {head}**")
     else:

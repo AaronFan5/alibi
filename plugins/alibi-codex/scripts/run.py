@@ -29,6 +29,12 @@ def write(p, text):
 
 
 def git(proj, *a, env=None):
+    # Snapshots made where .git can't be written (an agent's sandbox) live in .alibi/objects: let git read them.
+    extra = os.path.join(proj, ".alibi", "objects")
+    if os.path.isdir(extra) and "GIT_OBJECT_DIRECTORY" not in (env or {}):
+        env = dict(env or os.environ)
+        env["GIT_ALTERNATE_OBJECT_DIRECTORIES"] = os.pathsep.join(
+            [extra] + ([env["GIT_ALTERNATE_OBJECT_DIRECTORIES"]] if env.get("GIT_ALTERNATE_OBJECT_DIRECTORIES") else []))
     try:
         r = subprocess.run(["git", *a], cwd=proj, capture_output=True, text=True, encoding="utf-8", errors="replace",
                            env=env)
@@ -64,9 +70,27 @@ def snapshot(proj):
     try:
         if git(proj, "rev-parse", "--verify", "-q", "HEAD")[0] == 0:
             git(proj, "read-tree", "HEAD", env=env)
-        git(proj, "add", "-A", "--", ".", env=env)  # .alibi/ is left out of the diff later
+        c1, _ = git(proj, "add", "-A", "--", ".", env=env)  # .alibi/ is left out of the diff later
         code, out = git(proj, "write-tree", env=env)
-        return out.strip() if code == 0 else ""
+        if c1 == 0 and code == 0 and out.strip():
+            return out.strip()
+        # .git could not be written (some agents sandbox it). Keep the snapshot's objects in .alibi instead.
+        code, real = git(proj, "rev-parse", "--git-path", "objects")
+        if code != 0 or not real.strip():
+            return ""
+        mine = os.path.join(proj, ".alibi", "objects")
+        os.makedirs(mine, exist_ok=True)
+        env2 = dict(env, GIT_OBJECT_DIRECTORY=mine,
+                    GIT_ALTERNATE_OBJECT_DIRECTORIES=os.path.abspath(os.path.join(proj, real.strip())))
+        try:
+            os.remove(idx)
+        except OSError:
+            pass
+        if git(proj, "rev-parse", "--verify", "-q", "HEAD")[0] == 0:
+            git(proj, "read-tree", "HEAD", env=env2)
+        c1, _ = git(proj, "add", "-A", "--", ".", env=env2)
+        code, out = git(proj, "write-tree", env=env2)
+        return out.strip() if c1 == 0 and code == 0 else ""
     finally:
         try:
             os.remove(idx)
@@ -77,6 +101,7 @@ def snapshot(proj):
 def begin(d, host):
     os.makedirs(d, exist_ok=True)
     shutil.rmtree(os.path.join(d, "reviews"), ignore_errors=True)
+    shutil.rmtree(os.path.join(d, "objects"), ignore_errors=True)
     for f in RUN_FILES:
         try:
             os.remove(os.path.join(d, f))
@@ -117,11 +142,19 @@ def diff(d):
     proj = os.path.dirname(os.path.abspath(d))
     base = open(os.path.join(d, "base")).read().strip() if os.path.exists(os.path.join(d, "base")) else ""
     now = snapshot(proj) if base else ""
+    if base and not now:
+        # Never hand reviewers an empty change set as if nothing changed.
+        print("Could not save the change set: git could not store a snapshot of the project (no permission to write "
+              "in .git or .alibi?). Run this command again outside the sandbox, then continue.")
+        return 1
     if base and now:
         # Only what changed during the run, including new files.
-        _, patch = git(proj, "diff", base, now, "--", ".", ":(exclude).alibi")
+        code, patch = git(proj, "diff", base, now, "--", ".", ":(exclude).alibi")
     else:
-        _, patch = git(proj, "diff", "HEAD", "--", ".", ":(exclude).alibi")
+        code, patch = git(proj, "diff", "HEAD", "--", ".", ":(exclude).alibi")
+    if code != 0 and not patch:
+        print("Could not save the change set: git diff failed. Run this command again outside the sandbox, then continue.")
+        return 1
     _, status = git(proj, "status", "--short", "--", ".", ":(exclude).alibi")
     write(os.path.join(d, "patch.diff"), patch)
     write(os.path.join(d, "status.txt"), status)
@@ -204,10 +237,10 @@ def main(a):
     force = "opus" if "--deep" in a else ("sonnet" if "--lite" in a else None)
     pos = [x for x in a[1:] if not x.startswith("--")]
     d = pos[0] if pos else ".alibi"
-    {"begin": lambda: begin(d, host), "resume": lambda: resume(d), "stop": lambda: stop(d),
+    r = {"begin": lambda: begin(d, host), "resume": lambda: resume(d), "stop": lambda: stop(d),
      "diff": lambda: diff(d), "panel": lambda: panel(d, force, host if "--host" in sys.argv else None),
      "serve": lambda: serve(d)}[a[0]]()
-    return 0
+    return r or 0
 
 
 if __name__ == "__main__":

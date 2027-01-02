@@ -18,7 +18,7 @@ args = [a for a in sys.argv[1:] if not a.startswith("--")]
 D = os.path.abspath(args[0] if args else ".alibi")
 PROJ = os.path.dirname(D)
 HERE = os.path.dirname(os.path.abspath(__file__))
-state = {"proc": None, "box": None, "started": 0, "last": time.time()}
+state = {"proc": None, "box": None, "started": 0, "last": time.time(), "finishing": False, "finish_note": ""}
 LOG = os.path.join(D, "redo.log")
 
 def host():
@@ -62,19 +62,60 @@ def activity():
                 if ev.get("type") == "item.completed": result = str(it["text"])[:600]
     return last, result
 
+def reviewed_since_redo():
+    rj = os.path.join(D, "review.json")
+    return os.path.exists(rj) and os.path.getmtime(rj) >= state["started"] - 1
+
+
+def finish_review():
+    """The redo's agent has stopped. If it did not get to review its own change (Codex's and Antigravity's
+    safety checks sometimes block that step, and their sandboxes can hide the reviewer CLIs), run the rest of
+    the review from here: this server was started by the user, outside any sandbox. It runs the same
+    reviewers, with the same settings, that the agent would have run."""
+    p = state["proc"]
+    p.wait()
+    h = host()
+    if reviewed_since_redo() or h == "claude":
+        return  # Claude Code's reviewers can be subagents, which only Claude Code itself can run
+    state["finishing"] = True
+    try:
+        with open(LOG, "a") as log:
+            log.write("\n\nThe agent stopped without a new review. Alibi is running your reviewers itself.\n"); log.flush()
+            steps = [["run.py", "stop", D], ["run.py", "diff", D], ["run.py", "panel", D, "--host", h],
+                     ["render.py", D], ["runs.py", "save", D]]
+            for s in steps:
+                r = subprocess.run([sys.executable, os.path.join(HERE, s[0]), *s[1:]], cwd=PROJ, stdout=log,
+                                   stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+                if r.returncode != 0:
+                    state["finish_note"] = f"Alibi could not finish the review itself ({s[0]} {s[1] if len(s) > 2 else ''} failed). See .alibi/redo.log."
+                    return
+    except Exception as e:
+        state["finish_note"] = f"Alibi could not finish the review itself: {e}"
+    finally:
+        state["finishing"] = False
+
+
+def watch_redo():
+    state.update(finishing=False, finish_note="")
+    threading.Thread(target=finish_review, daemon=True).start()
+
+
 def status():
     p = state["proc"]
-    running = bool(p and p.poll() is None)
+    running = bool(p and p.poll() is None) or state["finishing"]
     tail = ""
     if os.path.exists(LOG):
         tail = open(LOG, errors="replace").read()[-1500:]
     act, result = activity()
+    if state["finishing"]:
+        act = "the agent is done; Alibi is running your reviewers on the change"
+    if state["finish_note"]:
+        result = state["finish_note"]
     # A redo can finish without its review (the agent's own approval check may block it, or it may stop early).
     # Then the page still shows the verdict from before the change, so it has to say so.
-    rj = os.path.join(D, "review.json")
     reviewed = None
     if p and not running and state["started"]:
-        reviewed = os.path.exists(rj) and os.path.getmtime(rj) >= state["started"] - 1
+        reviewed = reviewed_since_redo()
     return {"reviewed": reviewed, "review_cmd": {"codex": "$alibi-review", "antigravity": "/alibi-review"}.get(host(), "/alibi:review"),
             "running": running, "box": state["box"], "doing": act, "result": result, "code": None if running or not p else p.returncode,
             "seconds": int(time.time() - state["started"]) if state["started"] else 0, "log": tail,
@@ -101,6 +142,7 @@ def start_redo(box, note):
     log.write(f"Redo {box}: {note}\n\n"); log.flush()
     state.update(proc=subprocess.Popen(argv, cwd=PROJ, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL),
                  box=box, started=time.time())
+    watch_redo()
     return True, "started"
 
 def start_redo_agy(box, note):
@@ -115,6 +157,7 @@ def start_redo_agy(box, note):
     log.write(f"Redo {box}: {note}\n\n"); log.flush()
     state.update(proc=subprocess.Popen(argv, cwd=PROJ, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL),
                  box=box, started=time.time())
+    watch_redo()
     return True, "started"
 
 
@@ -130,6 +173,7 @@ def start_redo_codex(box, note):
     log.write(f"Redo {box}: {note}\n\n"); log.flush()
     state.update(proc=subprocess.Popen(argv, cwd=PROJ, stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL),
                  box=box, started=time.time())
+    watch_redo()
     return True, "started"
 
 class H(BaseHTTPRequestHandler):

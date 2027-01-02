@@ -60,8 +60,8 @@ class TestModelAndStrength(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertNotIn("Traceback", r.stderr)
         out = json.load(open(os.path.join(self.p.alibi, "review.json")))
-        self.assertEqual(out["verdict"], "AT RISK")
-        self.assertIn("No reviewer could check this run", out["top_flag"])
+        self.assertEqual(out["verdict"], "NO REVIEW")  # nothing vouches for the run, and nothing speaks against it
+        self.assertIn("No reviewer could run", out["top_flag"])
         r = run([PY, os.path.join(SCRIPTS, "render.py"), self.p.alibi], env=self.p.env())
         self.assertEqual(r.returncode, 0, r.stderr)
 

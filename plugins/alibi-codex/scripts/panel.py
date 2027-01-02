@@ -79,7 +79,11 @@ def scratch_copy(proj):
     try:
         tree = snapshot(proj)
         if tree:
-            tar = subprocess.run(["git", "-C", proj, "archive", "--format=tar", tree], capture_output=True).stdout
+            env = dict(os.environ)
+            extra = os.path.join(proj, ".alibi", "objects")  # where snapshots go when .git can't be written
+            if os.path.isdir(extra):
+                env["GIT_ALTERNATE_OBJECT_DIRECTORIES"] = extra
+            tar = subprocess.run(["git", "-C", proj, "archive", "--format=tar", tree], capture_output=True, env=env).stdout
             with tarfile.open(fileobj=io.BytesIO(tar)) as t:
                 try:
                     t.extractall(tmp, filter="data")
@@ -249,7 +253,7 @@ def combine(d, rule=None):
         print("no reviews found"); return
     ok = [r for r in revs if norm_v(r.get("verdict")) != "ERROR"]
     risk = [r for r in ok if norm_v(r.get("verdict")) == "AT RISK"]
-    if not ok: verdict = "AT RISK"
+    if not ok: verdict = "NO REVIEW"
     elif rule == "majority": verdict = "AT RISK" if len(risk) * 2 > len(ok) else "OK"
     elif rule == "all": verdict = "AT RISK" if len(risk) == len(ok) else "OK"
     else: verdict = "AT RISK" if risk else "OK"
@@ -270,9 +274,9 @@ def combine(d, rule=None):
     out["flags"] = flags
     out["verdict"] = verdict
     if not ok:
-        # No reviewer could run, so nothing vouches for this run: show it as at risk and say why.
+        # No reviewer could run, so nothing vouches for this run and nothing speaks against it: say so, with why.
         errs = "; ".join(f"{r['_label']}: {r.get('error') or 'no verdict'}" for r in revs)
-        out["top_flag"] = "No reviewer could check this run, so it is unchecked. " + errs
+        out["top_flag"] = "No reviewer could run, so this change has not been reviewed. " + errs
         out.setdefault("goals", [])
     elif risk and verdict == "AT RISK" and not out.get("top_flag"):
         out["top_flag"] = (risk[0].get("top_flag") or "")

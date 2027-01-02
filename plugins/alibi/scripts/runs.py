@@ -53,11 +53,18 @@ def save(d):
     s = summary(d, run_id, project)
     with open(os.path.join(dest, "summary.json"), "w") as f:
         json.dump(s, f)
-    os.makedirs(HOME_DIR, exist_ok=True)
-    with open(os.path.join(HOME_DIR, "runs.jsonl"), "a") as f:
-        f.write(json.dumps({**s, "page": os.path.join(dest, "review.html")}) + "\n")
     index(d)
-    build_all()
+    try:
+        os.makedirs(HOME_DIR, exist_ok=True)
+        with open(os.path.join(HOME_DIR, "runs.jsonl"), "a") as f:
+            f.write(json.dumps({**s, "page": os.path.join(dest, "review.html")}) + "\n")
+        build_all()
+    except OSError as e:
+        # An agent's sandbox can block writing outside the project. The run is still kept in the project.
+        print(f"Saved in this project only: could not write to {HOME_DIR} ({e.__class__.__name__}). "
+              "To add it to the all-projects list and Project Runs, run this command again outside the sandbox.")
+        print(os.path.join(d, "runs", "index.html"))
+        return
     print(os.path.join(d, "runs", "index.html"))
     try:  # also send it to the team's cloud project, unless that is turned off in settings (nothing is sent before sign-in)
         import cloud

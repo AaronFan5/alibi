@@ -82,3 +82,65 @@ class TestStepsFromAntigravity(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestSandboxedAgent(unittest.TestCase):
+    """Antigravity's sandbox can block writes to .git and to the home folder. Alibi must not pretend nothing changed."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="alibi-sbx-")
+        self.proj = os.path.join(self.tmp, "proj"); self.bin = os.path.join(self.tmp, "bin")
+        os.makedirs(self.proj); os.makedirs(self.bin)
+        real = shutil.which("git")
+        g = lambda *a, **k: subprocess.run([real, *a], cwd=self.proj, capture_output=True, text=True, **k)
+        g("init", "-q"); g("config", "user.email", "t@example.com"); g("config", "user.name", "t")
+        open(os.path.join(self.proj, "calc.py"), "w").write("a = 1\n")
+        g("add", "-A"); g("commit", "-qm", "first")
+        # A git that can't write to .git/objects: it only stores objects when told to put them somewhere else.
+        f = os.path.join(self.bin, "git")
+        open(f, "w").write('#!/bin/sh\nif [ -z "$GIT_OBJECT_DIRECTORY" ]; then case " $* " in *" add "*|*" write-tree "*) '
+                           'echo "error: unable to write: failed to insert into database" >&2; exit 128;; esac; fi\n'
+                           f'exec {real} "$@"\n')
+        os.chmod(f, 0o755)
+        self.env = dict(os.environ, PATH=self.bin + os.pathsep + os.environ["PATH"], HOME=self.tmp, USERPROFILE=self.tmp)
+        self.scripts = os.path.join(ROOT, "plugins", "alibi", "scripts")
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def run_py(self, script, *a, env=None):
+        return subprocess.run([PY, os.path.join(self.scripts, script), *a], cwd=self.proj, capture_output=True, text=True,
+                              env=env or self.env, stdin=subprocess.DEVNULL)
+
+    @unittest.skipIf(os.name == "nt", "uses a shell script as a stand-in for git")
+    def test_change_set_is_saved_when_git_folder_cannot_be_written(self):
+        self.assertEqual(self.run_py("run.py", "begin", ".alibi", "--host", "antigravity").returncode, 0)
+        self.assertTrue(os.path.exists(os.path.join(self.proj, ".alibi", "base")))
+        open(os.path.join(self.proj, "calc.py"), "w").write("a = 2\n")
+        open(os.path.join(self.proj, "new.py"), "w").write("b = 3\n")
+        r = self.run_py("run.py", "diff", ".alibi")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        patch = open(os.path.join(self.proj, ".alibi", "patch.diff")).read()
+        self.assertIn("+a = 2", patch); self.assertIn("+b = 3", patch)
+        self.assertNotIn(".alibi/", patch)
+
+    @unittest.skipIf(os.name == "nt", "uses a shell script as a stand-in for git")
+    def test_failing_snapshot_is_an_error_not_an_empty_diff(self):
+        self.run_py("run.py", "begin", ".alibi", "--host", "antigravity")
+        os.chmod(os.path.join(self.bin, "git"), 0o755)
+        open(os.path.join(self.bin, "git"), "w").write('#!/bin/sh\ncase " $* " in *" add "*|*" write-tree "*) exit 128;; esac\n'
+                                                       f'exec {shutil.which("git", path=os.environ["PATH"])} "$@"\n')
+        open(os.path.join(self.proj, "calc.py"), "w").write("a = 2\n")
+        r = self.run_py("run.py", "diff", ".alibi")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("Could not save the change set", r.stdout)
+
+    def test_save_keeps_the_run_when_the_home_folder_cannot_be_written(self):
+        d = os.path.join(self.proj, ".alibi"); os.makedirs(d, exist_ok=True)
+        json.dump({"verdict": "OK"}, open(os.path.join(d, "review.json"), "w"))
+        open(os.path.join(d, "review.html"), "w").write("<html></html>")
+        blocked = os.path.join(self.tmp, "a-file"); open(blocked, "w").close()  # ~ is a file: nothing can be made in it
+        r = self.run_py("runs.py", "save", ".alibi", env=dict(self.env, HOME=blocked, USERPROFILE=blocked))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("Saved in this project only", r.stdout)
+        self.assertTrue(os.listdir(os.path.join(d, "runs")))

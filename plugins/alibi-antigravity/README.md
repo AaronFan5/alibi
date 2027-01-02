@@ -1,6 +1,6 @@
 # Alibi
 
-Alibi is a plugin for Claude Code, Codex and Google Antigravity that checks an agent's work before you merge it. The work can be reviewed by Claude, OpenAI Codex, Antigravity (Gemini models), or several of them at once.
+Alibi is a plugin for Claude Code, Codex and Google Antigravity (the `agy` command) that checks an agent's work before you merge it. The work can be reviewed by Claude, OpenAI Codex, Antigravity (Gemini models), or several of them at once.
 
 Before the agent starts, it writes down what "done" means and asks you about anything unclear. While the agent works, it records each step. When the agent finishes, one or more separate reviewers check the change against that list and give you a verdict, the flags they found, and a map of the agent's decisions, each linked to the lines it touched. If one part is wrong, you can redo just that part.
 
@@ -48,7 +48,7 @@ That is how Claude Code writes them. In Codex type `$alibi-start`, and in Antigr
 1. `start` writes a short checklist and asks up to 3 questions where the task is unclear (more for big or vague tasks, or set it with `--questions N`). In Codex the questions come as one numbered message; answer in your next message.
 2. While the agent works, a hook logs each tool call to `.alibi/run.jsonl` and the agent notes its decisions and checks.
 3. `review` runs your reviewers, opens the review page, and prints a short text version in the chat.
-4. On the review page, click a box, say what's wrong and press Redo. If the page was opened as a plain file, it gives you a redo command to paste instead.
+4. On the review page, click a box, say what's wrong and press Redo. If the page was opened as a plain file (the usual case in Codex and Antigravity), it gives you a redo command to paste instead.
 5. `runs` lists this project's runs. `runs all` lists every project on this computer. It also prints a command you can put in a pre-push hook to block pushes while the latest run is at risk.
 
 ## Reviewers
@@ -81,7 +81,7 @@ Everything runs on your computer. Two things send data out: your reviewers, and 
 - **Recording.** A hook runs a small Python script after each tool call. It writes one line to `.alibi/run.jsonl` in your project and nothing else.
 - **Pages.** The review and settings pages are served from `127.0.0.1` only, and they only accept requests from themselves. They load their fonts from Google Fonts.
 - **Reviewers.** A review starts the reviewer CLIs you picked (`claude`, `codex`, `agy`) with your own accounts, so that company receives the task, the code changes and the recorded steps. Claude and Codex reviewers run read-only. The Google reviewer reads a temporary copy of your project.
-- **Redo.** Redo starts your agent again on one part of the run, so it can edit files in your project. In Claude Code it runs `claude -p` with edits allowed and shell access limited to git and Python. In Codex it runs `codex exec --sandbox workspace-write`. In Antigravity it runs `agy -p` in auto mode, which is not limited to the project folder. It only starts when you ask for it.
+- **Redo.** Redo starts your agent again on one part of the run, so it can edit files in your project. In Claude Code it runs `claude -p` with edits allowed and shell access limited to git and Python. In Codex it runs `codex exec --sandbox workspace-write`. In Antigravity it runs `agy -p` in auto mode, which is not limited to the project folder. If the agent stops before reviewing its change, the page runs your reviewers itself. It only starts when you ask for it.
 - **Project Runs.** Nothing is sent until you sign in with GitHub. After that, each review is sent to `eizrdfhtgcvwkswqctdl.supabase.co` (Alibi's Supabase project, or your own), until you sign out or turn it off in settings. Signing in opens a one-time page on `127.0.0.1:54213` and keeps a login in `~/.alibi/session.json`.
 
 ## License and privacy

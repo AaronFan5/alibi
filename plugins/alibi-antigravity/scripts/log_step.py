@@ -28,7 +28,9 @@ try:
                               "file_path": a.get("Path") or a.get("AbsolutePath") or a.get("TargetFile") or a.get("path"),
                               "pattern": a.get("Query") or a.get("Pattern") or a.get("query"), "url": a.get("Url") or a.get("url"),
                               "description": a.get("toolSummary") or a.get("Description") or "",
-                              "new_string": a.get("Replacement") or a.get("CodeContent") or a.get("Content") or a.get("content")})
+                              "new_string": a.get("Replacement") or a.get("CodeContent") or a.get("Content") or a.get("content")
+                                            or "\n...\n".join(str(x.get("Replacement") or x.get("replacement") or x.get("Content") or "")
+                                                               for v in a.values() if isinstance(v, list) for x in v if isinstance(x, dict)) or None})
     tool = ev.get("tool_name", "")
     if (tool.startswith("mcp__") and "AskUserQuestion" in tool) or tool == "ask_question":
         sys.exit(0)

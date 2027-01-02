@@ -13,7 +13,7 @@ P = '''
 def common(body, name):
     body = __import__('re').sub(r'\*\*Python:\*\* the commands below start with `python3`\. Where that command does not work.*?and stop\.\n\n', '', body, count=1, flags=__import__('re').S)  # Codex skills get their own Python note
     body = body.replace('python3 "${CLAUDE_PLUGIN_ROOT}/scripts/', 'python3 "<PLUGIN>/scripts/')
-    body = body.replace('`M="python3 ${CLAUDE_PLUGIN_ROOT}/scripts/mapnote.py"`:', '`python3 "<PLUGIN>/scripts/mapnote.py"` (written `$M` below):')
+    body = body.replace('`M="python3 ${CLAUDE_PLUGIN_ROOT}/scripts/mapnote.py"`:', '`python3 "<PLUGIN>/scripts/mapnote.py"` (written `$M` below). In PowerShell put the text in single quotes, because double quotes eat anything after a `$` ("$5 off" becomes " off"):')
     body = body.replace('`alibi:review`', '`alibi-review`').replace('alibi:review', 'alibi-review').replace('`alibi:start`', '`alibi-start`')
     body = body.replace('"$PWD"', '.')  # $PWD is not a variable in Windows cmd; "." works in every shell
     body = body.replace('(written `$M` below):', '(written `$M` below; always type the full command, `$M` is only shorthand here):')

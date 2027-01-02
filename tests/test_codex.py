@@ -322,7 +322,7 @@ class TestRedoServer(unittest.TestCase):
         self.p.start_run()
         open(os.path.join(self.p.alibi, "review.html"), "w").write("<html>review</html>")
         self.args = os.path.join(self.p.tmp, "codex-args")
-        self.p.fake_cli("codex", f'printf "%s\\n" "$@" > {self.args}\n'
+        self.p.fake_cli("codex", f'printf "%s\\n" "$@" >> {self.args}\n'
                                  'echo \'{"type":"item.completed","item":{"type":"agent_message","text":"Redone."}}\'\n')
         self.srv = subprocess.Popen([PY, os.path.join(SCRIPTS, "serve.py"), self.p.alibi, "--no-open"],
                                     env=self.p.env(), stdout=subprocess.PIPE, text=True)
@@ -356,7 +356,7 @@ class TestRedoServer(unittest.TestCase):
         req = urllib.request.Request(self.url.rstrip("/") + "/alibi/redo", data=json.dumps({"box": "d1", "note": "use 3 places"}).encode(),
                                      headers={"Content-Type": "application/json"}, method="POST")
         self.assertTrue(json.loads(urllib.request.urlopen(req).read())["ok"])
-        for _ in range(50):
+        for _ in range(300):
             st = self.get("/alibi/status")
             if not st["running"] and os.path.exists(self.args):
                 break
@@ -364,11 +364,16 @@ class TestRedoServer(unittest.TestCase):
         args = open(self.args).read().splitlines()
         self.assertEqual(args[:4], ["exec", "--sandbox", "workspace-write", "--json"])
         self.assertIn("alibi-redo skill with these arguments: d1 use 3 places", args[4])
-        self.assertEqual(st["result"], "Redone.")
-        # The fake agent changed nothing and never reviewed again: the page must be told its verdict is old.
-        self.assertIs(st["reviewed"], False)
-        json.dump({}, open(os.path.join(self.p.alibi, "review.json"), "w"))
-        self.assertIs(self.get("/alibi/status")["reviewed"], True)
+        self.after_redo(st, args)
+
+    def after_redo(self, st, args):
+        # The fake agent never reviewed its change, so the server ran the reviewers itself (the same fake codex,
+        # this time read-only). Its answer isn't a review, so the page is rebuilt as "not reviewed", never stale.
+        self.assertIn("read-only", args[5:])
+        self.assertIs(st["reviewed"], True)
+        self.assertEqual(json.load(open(os.path.join(self.p.alibi, "review.json")))["verdict"], "NO REVIEW")
+        self.assertIn("Alibi is running your reviewers itself", open(os.path.join(self.p.alibi, "redo.log")).read())
+        self.assertTrue(os.listdir(os.path.join(self.p.alibi, "runs")))
 
     def test_page_warns_when_a_redo_was_not_reviewed(self):
         self.assertIsNone(self.get("/alibi/status")["reviewed"])  # no redo yet: nothing to warn about
