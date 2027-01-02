@@ -17,6 +17,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 RUN_FILES = ["run.jsonl", "review.json", "map.jsonl", "patch.diff", "status.txt", "brief.json", "review.html",
              "host", "started_at", "hook_seen", "codex_log_upto", "base"]
 
+# Left out of the change set: Alibi's own folder, and caches that running the tests creates.
+LEAVE_OUT = [":(exclude).alibi", ":(exclude,glob)**/__pycache__/**", ":(exclude,glob)**/*.pyc", ":(exclude,glob)**/.pytest_cache/**"]
+
 
 def touch(p):
     open(p, "a").close()
@@ -149,13 +152,13 @@ def diff(d):
         return 1
     if base and now:
         # Only what changed during the run, including new files.
-        code, patch = git(proj, "diff", base, now, "--", ".", ":(exclude).alibi")
+        code, patch = git(proj, "diff", base, now, "--", ".", *LEAVE_OUT)
     else:
-        code, patch = git(proj, "diff", "HEAD", "--", ".", ":(exclude).alibi")
+        code, patch = git(proj, "diff", "HEAD", "--", ".", *LEAVE_OUT)
     if code != 0 and not patch:
         print("Could not save the change set: git diff failed. Run this command again outside the sandbox, then continue.")
         return 1
-    scode, status = git(proj, "status", "--short", "--", ".", ":(exclude).alibi")
+    scode, status = git(proj, "status", "--short", "--", ".", *LEAVE_OUT)
     changed = [l for l in status.splitlines() if l[:2].strip() and not l.startswith("??")]
     if not patch.strip() and ((changed and not base) or scode != 0):
         # git says files changed but gave no diff (seen inside an agent's sandbox): never review that as "no changes".

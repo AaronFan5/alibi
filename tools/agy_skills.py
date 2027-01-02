@@ -30,6 +30,13 @@ def convert(name, text):
                         "Don't start Alibi's local server here: a program that a command leaves running may be stopped when the command ends, so its link would stop working.")
     text = text.replace("**Where Alibi's scripts are:** this file is `<PLUGIN>/skills/%s/SKILL.md`. Below, `<PLUGIN>` means that plugin folder: " % name,
                         WHERE.format(name=name))
+    a = "Then give the user the page as a link to the file's full path"
+    if a in text:
+        i = text.index(a); j = text.index("On the saved page", i)
+        text = text[:i] + ("Then give the user the page's full path as plain text in backticks, and tell them to open it in their browser "
+                           "(for example: open `C:\\Users\\me\\project\\.alibi\\review.html` in your browser). Don't make it a clickable link to the file "
+                           "and don't open it in the editor: in the Antigravity app that shows the page's source code, not the page. "
+                           "Don't start Alibi's local server here: a program that a command leaves running may be stopped when the command ends. ") + text[j:]
     text = text.replace("\n**Python:**", "\n" + SANDBOX + "\n\n**Python:**", 1)
     text = text.replace("--host codex", "--host antigravity").replace("$alibi-", "/alibi-")
     text = text.replace("otherwise Codex reviews instead", "otherwise Antigravity reviews instead")

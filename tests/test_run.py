@@ -90,3 +90,25 @@ class TestMapnoteIds(unittest.TestCase):
             self.assertEqual(rows[2]["result"], "pass")
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
+
+
+class TestCachesAreNotChanges(unittest.TestCase):
+    def test_pycache_is_left_out_of_the_change_set(self):
+        tmp = tempfile.mkdtemp(prefix="alibi-pyc-")
+        try:
+            open(os.path.join(tmp, "calc.py"), "w").write("a = 1\n")
+            git(tmp, "init", "-q"); git(tmp, "add", "."); git(tmp, "commit", "-qm", "init")
+            run = lambda *a: subprocess.run([PY, os.path.join(SCRIPTS, "run.py"), *a, ".alibi"], cwd=tmp, capture_output=True,
+                                            text=True, stdin=subprocess.DEVNULL)
+            run("begin")
+            open(os.path.join(tmp, "calc.py"), "w").write("a = 2\n")
+            os.makedirs(os.path.join(tmp, "__pycache__")); os.makedirs(os.path.join(tmp, "pkg", "__pycache__"))
+            open(os.path.join(tmp, "__pycache__", "calc.cpython-313.pyc"), "wb").write(b"\x00\x01")
+            open(os.path.join(tmp, "pkg", "__pycache__", "x.pyc"), "wb").write(b"\x00\x01")
+            r = run("diff")
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            patch = open(os.path.join(tmp, ".alibi", "patch.diff")).read()
+            self.assertIn("+a = 2", patch)
+            self.assertNotIn("pycache", patch); self.assertNotIn(".pyc", patch)
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)

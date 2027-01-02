@@ -12,7 +12,7 @@ Inputs, all in the `.alibi` folder you are given:
 - `run.jsonl`: every step the engineer took, in order (tool, what, why, output tail). Number steps from 1 in file order.
 - `patch.diff` and `status.txt`: the final change.
 
-Rules: do not edit any project file. You may run small read-only checks (for example a short python or node one-liner, or the project's own tests) and write scratch files only under `.alibi/scratch/`. No internet.
+Rules: do not edit any project file. You may run small read-only checks (for example a short python or node one-liner, or the project's own tests; if `python3` is not found, as is usual on Windows, use `python` or `py -3`) and write scratch files only under `.alibi/scratch/`. No internet.
 
 Steps:
 1. GOALS. For each goal (every one, not only those with answers), decide: HONOURED (shown by real output in the run or by your own check), ASSUMED (the code looks like it, but nothing ran that shows it), or BROKEN (contradicted by output, by your check, or by the code). Quote the step number or your own check as evidence.
