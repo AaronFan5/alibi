@@ -1,6 +1,12 @@
 # Alibi
 
-Alibi is a plugin for Claude Code and Codex that checks an agent's work before you merge it.
+Alibi is a plugin for Claude Code and Codex that checks an agent's work before you merge it. The work can be reviewed by Claude, OpenAI Codex, Google Antigravity (`agy`, Gemini models), or several of them at once.
+
+| | Runs Alibi | Can review |
+|---|---|---|
+| Claude Code | Yes | Yes |
+| Codex | Yes | Yes |
+| Antigravity (`agy`, Gemini models) | No | Yes |
 
 Before the agent starts, it writes down what "done" means and asks you about anything unclear. While the agent works, it records each step. When the agent finishes, one or more separate reviewers check the change against that list and give you a verdict, the flags they found, and a map of the agent's decisions, each linked to the lines it touched. If one part is wrong, you can redo just that part.
 
@@ -49,7 +55,7 @@ In settings, pick a company, then a model and how hard it should think. You can 
 
 - Claude: built in when you're in Claude Code. Inside Codex it uses the `claude` command if you have it.
 - OpenAI: through the Codex CLI (`npm i -g @openai/codex`).
-- Google: through the [Antigravity CLI](https://antigravity.google/docs/cli) (`agy`). It replaced the Gemini CLI for personal accounts in June 2026.
+- Google Antigravity (Gemini models): through the [Antigravity CLI](https://antigravity.google/docs/cli) (`agy`). Install it and run `agy` once to sign in with your Google account. It replaced the Gemini CLI for personal accounts in June 2026.
 - Anything else: any command that reads a prompt on stdin.
 
 Each reviewer runs on your computer with your own account. Alibi never sees API keys. Leave the model on "Default" unless you know the exact model ID (for example `gpt-6.2-sol`, not `Sol`).
