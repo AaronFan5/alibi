@@ -9,7 +9,7 @@
 Writes .alibi/map.jsonl and refreshes .alibi/review.html so the user can watch it grow.
 Never edits project files."""
 import os as _os, sys as _sys; _sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__))); import wincompat  # noqa: E402,F401  (UTF-8 on Windows)
-import json, os, subprocess, sys, time
+import json, os, re, subprocess, sys, time
 
 ROOT = os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd()
 D = os.path.join(ROOT, ".alibi")
@@ -71,6 +71,18 @@ def rerender():
         pass
 
 
+def ids(a, flag):
+    """The box ids after a flag: "g1,g2", "g1, g2" and "g1 g2" all mean the same two ids."""
+    if flag not in a:
+        return []
+    out = []
+    for x in a[a.index(flag) + 1:]:
+        if x.startswith("--"):
+            break
+        out += [y for y in re.split(r"[,\s]+", x) if y]
+    return out
+
+
 def main():
     a = sys.argv[1:]
     if not a:
@@ -88,10 +100,10 @@ def main():
         it = {"id": f"{pre}{n}", "kind": kind, "text": a[1], "step": step_now(),
               "t": time.strftime("%H:%M:%S")}
         if kind == "decision":
-            it["links_to"] = [x.strip() for x in (opt(a, "--for", "") or "").split(",") if x.strip()]
+            it["links_to"] = ids(a, "--for")
             it["snap"], it["untracked"] = snapshot()
         else:
-            it["links_to"] = [x.strip() for x in (opt(a, "--verifies", "") or "").split(",") if x.strip()]
+            it["links_to"] = ids(a, "--verifies")
             it["result"] = (opt(a, "--result", "pass") or "pass").lower()
         with open(MAP, "a") as f:
             f.write(json.dumps(it) + "\n")

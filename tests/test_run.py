@@ -72,3 +72,21 @@ class TestCodexInstallFolderWithSpaces(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TestMapnoteIds(unittest.TestCase):
+    def test_goal_ids_with_commas_or_spaces(self):
+        tmp = tempfile.mkdtemp(prefix="alibi-map-")
+        try:
+            git(tmp, "init", "-q")
+            m = os.path.join(SCRIPTS, "mapnote.py")
+            for args in (["decide", "one", "--for", "g1,g2"], ["decide", "two", "--for", "g3", "g4"],
+                         ["check", "three", "--verifies", "d1, d2", "--result", "pass"]):
+                r = subprocess.run([PY, m, *args], cwd=tmp, capture_output=True, text=True, stdin=subprocess.DEVNULL)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            import json
+            rows = [json.loads(l) for l in open(os.path.join(tmp, ".alibi", "map.jsonl"))]
+            self.assertEqual([x["links_to"] for x in rows], [["g1", "g2"], ["g3", "g4"], ["d1", "d2"]])
+            self.assertEqual(rows[2]["result"], "pass")
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
