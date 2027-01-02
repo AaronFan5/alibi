@@ -1,6 +1,6 @@
 {
   "name": "alibi",
-  "version": "0.1.27",
+  "version": "0.1.28",
   "description": "Writes a done-means checklist and asks only what is unclear before a Codex run, records every step, then builds a review page: a map of the run checked against every goal, with red flags and code locations. Reviews can come from Claude, OpenAI Codex and Google Antigravity (Gemini models), alone or as a panel.",
   "author": { "name": "AaronFan5" },
   "license": "LicenseRef-Proprietary",

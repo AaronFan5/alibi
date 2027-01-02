@@ -73,12 +73,12 @@ def finish_review():
     the review from here: this server was started by the user, outside any sandbox. It runs the same
     reviewers, with the same settings, that the agent would have run."""
     p = state["proc"]
-    p.wait()
-    h = host()
-    if reviewed_since_redo() or h == "claude":
-        return  # Claude Code's reviewers can be subagents, which only Claude Code itself can run
-    state["finishing"] = True
     try:
+        p.wait()
+        h = host()
+        if reviewed_since_redo() or h == "claude":
+            return  # Claude Code's reviewers can be subagents, which only Claude Code itself can run
+        state["finishing"] = True
         with open(LOG, "a") as log:
             log.write("\n\nThe agent stopped without a new review. Alibi is running your reviewers itself.\n"); log.flush()
             steps = [["run.py", "stop", D], ["run.py", "diff", D], ["run.py", "panel", D, "--host", h],
@@ -93,16 +93,19 @@ def finish_review():
         state["finish_note"] = f"Alibi could not finish the review itself: {e}"
     finally:
         state["finishing"] = False
+        state["pending"] = False
 
 
 def watch_redo():
-    state.update(finishing=False, finish_note="")
+    # "pending" covers the moment between the agent stopping and this server deciding whether to review:
+    # the page must never see "not running, not reviewed" in that gap.
+    state.update(finishing=False, finish_note="", pending=True)
     threading.Thread(target=finish_review, daemon=True).start()
 
 
 def status():
     p = state["proc"]
-    running = bool(p and p.poll() is None) or state["finishing"]
+    running = bool(p and p.poll() is None) or state["finishing"] or state.get("pending", False)
     tail = ""
     if os.path.exists(LOG):
         tail = open(LOG, errors="replace").read()[-1500:]
