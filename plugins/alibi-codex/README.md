@@ -15,6 +15,8 @@ claude plugin marketplace add AaronFan5/alibi
 claude plugin install alibi@alibi-plugins
 ```
 
+In the Claude desktop app, use Alibi from the **Code** tab in a local session. It doesn't load in a regular chat or in Cowork, where `/alibi:start` is just treated as text.
+
 Codex:
 
 ```
