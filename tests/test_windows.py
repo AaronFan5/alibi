@@ -186,11 +186,32 @@ class TestGoogleReviewer(unittest.TestCase):
         self.assertIn("Combined verdict: AT RISK", r.stdout, r.stdout)
         a = open(args).read().splitlines()
         self.assertLess(len("".join(a)), 2000, "the prompt must not be on the command line")
-        self.assertIn("--mode", a); self.assertEqual(a[a.index("--mode") + 1], "default")
+        self.assertIn("--mode", a); self.assertEqual(a[a.index("--mode") + 1], "auto")
         self.assertIn("--effort", a); self.assertEqual(a[a.index("--effort") + 1], "high")
         self.assertIn("=== brief.json ===", open(seen).read())
         rv = json.load(open(os.path.join(self.p.alibi, "review.json")))
         self.assertIn("Google", json.dumps(rv))
+
+    def test_agy_reviews_a_throwaway_copy(self):
+        """agy can't be held to read-only, so whatever it writes must land in a copy, never the project."""
+        where = os.path.join(self.p.tmp, "agy-cwd")
+        listing = os.path.join(self.p.tmp, "agy-ls")
+        open(os.path.join(self.p.proj, "new_uncommitted.py"), "w").write("x = 1\n")
+        self.p.fake_cli("agy", f'pwd > {where}\nls -a > {listing}\necho hacked > EVIL.txt\n'
+                               f'for f in *.py; do echo hacked >> "$f"; done\ncat <<"EOF"\n{json.dumps(REVIEW)}\nEOF\n')
+        before = {f: open(os.path.join(self.p.proj, f)).read() for f in os.listdir(self.p.proj) if f.endswith(".py")}
+        r = run([PY, RUN, "panel", ".alibi"], cwd=self.p.proj, env=self.p.env())
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        cwd = open(where).read().strip()
+        self.assertNotEqual(os.path.realpath(cwd), os.path.realpath(self.p.proj))
+        self.assertFalse(os.path.exists(cwd), "the copy is deleted afterwards")
+        seen = open(listing).read().split()
+        self.assertIn("new_uncommitted.py", seen)      # the copy has the work as it is now
+        self.assertNotIn(".git", seen)
+        self.assertFalse(os.path.exists(os.path.join(self.p.proj, "EVIL.txt")))
+        after = {f: open(os.path.join(self.p.proj, f)).read() for f in os.listdir(self.p.proj) if f.endswith(".py")}
+        self.assertEqual(before, after)
+        self.assertFalse([f for f in os.listdir(self.p.alibi) if f.startswith("prompt-")])
 
     def test_missing_agy_says_how_to_install(self):
         r = run([PY, RUN, "panel", ".alibi"], cwd=self.p.proj, env=self.p.env())

@@ -51,6 +51,14 @@ def main():
             os.makedirs(os.path.dirname(b), exist_ok=True)
             shutil.copy2(a, b)
             print("copied", d)
+    # The Claude plugin's README is the repo README too, so the two can't drift apart.
+    a, b = os.path.join(ROOT, "README.md"), os.path.join(SRC, "README.md")
+    if not (os.path.exists(b) and filecmp.cmp(a, b, shallow=False)):
+        if check:
+            bad.append(os.path.join("..", "alibi", "README.md"))
+        else:
+            shutil.copy2(a, b)
+            print("copied alibi/README.md")
     for n, text in build().items():
         f = os.path.join(DST, "skills", n, "SKILL.md")
         cur = open(f).read() if os.path.exists(f) else None

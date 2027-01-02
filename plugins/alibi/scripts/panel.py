@@ -64,8 +64,33 @@ def reviewer_instructions():
 def cut(s, n):
     return s if len(s) <= n else s[:n] + f"\n...[cut {len(s)-n} chars]"
 
+def scratch_copy(proj):
+    """A throwaway copy of the project as it is right now (no .git, no ignored files), for a reviewer
+    whose CLI can't be held to read-only. Returns the copy's folder, or '' if it could not be made."""
+    import io, tarfile, tempfile
+    from run import snapshot
+    tmp = tempfile.mkdtemp(prefix="alibi-review-")
+    try:
+        tree = snapshot(proj)
+        if tree:
+            tar = subprocess.run(["git", "-C", proj, "archive", "--format=tar", tree], capture_output=True).stdout
+            with tarfile.open(fileobj=io.BytesIO(tar)) as t:
+                try:
+                    t.extractall(tmp, filter="data")
+                except TypeError:  # Python before 3.12 has no filter argument
+                    t.extractall(tmp)
+        else:
+            skip = shutil.ignore_patterns(".git", ".alibi", "node_modules", "__pycache__", ".venv", "venv")
+            shutil.copytree(proj, tmp, ignore=skip, dirs_exist_ok=True)
+        return tmp
+    except Exception:
+        shutil.rmtree(tmp, ignore_errors=True)
+        return ""
+
+
 def ext(d, name, tool, model=None, cmd=None, effort=None):
     d = os.path.abspath(d); proj = project_of(d)
+    cwd, copy = proj, ""
     read = lambda f: open(os.path.join(d, f)).read() if os.path.exists(os.path.join(d, f)) else ""
     prompt = ("You are one reviewer on a panel. Follow these instructions, but DO NOT write any files and DO NOT edit the project. "
               "When done, print ONLY the JSON object your instructions describe (no prose, no code fence).\n\n"
@@ -94,12 +119,21 @@ def ext(d, name, tool, model=None, cmd=None, effort=None):
         # Antigravity CLI (agy); the old Gemini CLI still works with a paid API key, so it is the fallback.
         exe = shutil.which("agy")
         if exe:
+            # agy has no read-only mode that still lets it finish a review without a person approving each step
+            # (its "plan" mode stops with no output). So it reviews a throwaway copy of the project instead:
+            # whatever it writes lands in the copy, which is deleted afterwards.
+            copy = scratch_copy(proj)
+            if not copy:
+                return fail(d, name, "Could not make a temporary copy of the project for the Google reviewer.")
+            cwd = copy
+            prompt = prompt.replace(f"The project code is in {proj}.", f"The project code is in {copy}.")
             # agy reads its prompt only from -p, and a long argument hits Windows' 32K command-line limit,
-            # so the prompt goes in a file and agy is told to read it. "default" mode keeps it from editing.
-            pf = os.path.join(d, f"prompt-{name}.md")
+            # so the prompt goes in a file and agy is told to read it.
+            pf = os.path.join(copy, ".alibi-review-prompt.md")
             with open(pf, "w", encoding="utf-8") as f:
                 f.write(prompt)
-            argv = [exe, "-p", f"Read the file {pf} and do exactly what it says. Print only the JSON it asks for.", "--mode", "default"]
+            argv = [exe, "-p", f"Read the file {pf} and do exactly what it says. Print only the JSON it asks for.",
+                    "--mode", os.environ.get("ALIBI_AGY_MODE", "auto")]
             if model:
                 # agy model IDs carry the strength (gemini-helium-high). Join a family name with the strength,
                 # using agy's usual "high" when none is set; a full ID typed by hand is passed as is.
@@ -121,13 +155,16 @@ def ext(d, name, tool, model=None, cmd=None, effort=None):
         argv = shlex.split(cmd); stdin = prompt
         if not shutil.which(argv[0]): return fail(d, name, f"Command not found: {argv[0]}")
     try:
-        p = subprocess.run(argv, input=stdin, capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=proj, timeout=1200)
+        p = subprocess.run(argv, input=stdin, capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=cwd, timeout=1200)
         out = p.stdout
         err = (p.stderr or "").strip()
     except subprocess.TimeoutExpired:
         return fail(d, name, "Timed out after 20 minutes.")
     except OSError as e:
         return fail(d, name, f"Could not start {argv[0]}: {e}")
+    finally:
+        if copy:
+            shutil.rmtree(copy, ignore_errors=True)
     j = extract_json(out)
     if not j:
         why = (err or out).strip()[-500:]
