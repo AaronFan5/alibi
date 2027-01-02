@@ -88,6 +88,17 @@ def scratch_copy(proj):
         return ""
 
 
+def repoint(text, old, new):
+    """Replace every spelling of the folder `old` in `text` with `new`: backslashes, forward slashes and the
+    doubled backslashes JSON uses, in any letter case on Windows. The recorded steps name files by full path,
+    and a reviewer working on a copy should never be shown where the real project is."""
+    for a, b in ((old, new), (old.replace("\\", "/"), new.replace("\\", "/")),
+                 (old.replace("\\", "\\\\"), new.replace("\\", "\\\\"))):
+        if a:
+            text = re.sub(re.escape(a), lambda m: b, text, flags=re.I if os.name == "nt" else 0)
+    return text
+
+
 def ext(d, name, tool, model=None, cmd=None, effort=None):
     d = os.path.abspath(d); proj = project_of(d)
     cwd, copy = proj, ""
@@ -126,7 +137,9 @@ def ext(d, name, tool, model=None, cmd=None, effort=None):
             if not copy:
                 return fail(d, name, "Could not make a temporary copy of the project for the Google reviewer.")
             cwd = copy
-            prompt = prompt.replace(f"The project code is in {proj}.", f"The project code is in {copy}.")
+            prompt = repoint(prompt, proj, copy)
+            if os.path.realpath(proj) != proj:
+                prompt = repoint(prompt, os.path.realpath(proj), copy)
             # agy reads its prompt only from -p, and a long argument hits Windows' 32K command-line limit,
             # so the prompt goes in a file and agy is told to read it.
             pf = os.path.join(copy, ".alibi-review-prompt.md")

@@ -213,6 +213,20 @@ class TestGoogleReviewer(unittest.TestCase):
         self.assertEqual(before, after)
         self.assertFalse([f for f in os.listdir(self.p.alibi) if f.startswith("prompt-")])
 
+    def test_agy_is_never_shown_the_real_project_path(self):
+        """Recorded steps name files by full path; the copy's prompt must point at the copy everywhere."""
+        seen = os.path.join(self.p.tmp, "agy-prompt")
+        real = os.path.realpath(self.p.proj)
+        with open(os.path.join(self.p.alibi, "run.jsonl"), "a") as f:
+            f.write(json.dumps({"tool": "Edit", "input": {"file_path": os.path.join(self.p.proj, "calc.py")}}) + "\n")
+        self.p.fake_cli("agy", f'cat .alibi-review-prompt.md > {seen}\ncat <<"EOF"\n{json.dumps(REVIEW)}\nEOF\n')
+        r = run([PY, RUN, "panel", ".alibi"], cwd=self.p.proj, env=self.p.env())
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        prompt = open(seen).read()
+        self.assertIn("calc.py", prompt)
+        self.assertNotIn(self.p.proj, prompt)
+        self.assertNotIn(real, prompt)
+
     def test_missing_agy_says_how_to_install(self):
         r = run([PY, RUN, "panel", ".alibi"], cwd=self.p.proj, env=self.p.env())
         self.assertIn("Antigravity CLI (agy) not found", r.stdout + r.stderr)
