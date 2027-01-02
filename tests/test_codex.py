@@ -223,6 +223,39 @@ class TestSessionLogFallback(unittest.TestCase):
         self.fallback()
         self.assertEqual(read_jsonl(os.path.join(self.p.alibi, "run.jsonl"))[0]["what"], "grep -n round calc.py")
 
+    def test_helper_sessions_are_never_used(self):
+        """Codex starts an approval helper and, during a review, Alibi's own reviewer in the same folder.
+        Both can have a newer file time than the real session; neither is the agent's work."""
+        d = os.path.join(self.p.codex_home, "sessions", "2026", "12", "17")
+        mine = os.path.join(d, os.listdir(d)[0])
+        text = open(mine).read()
+        guardian = text.replace('"originator": "codex_cli_rs"', '"originator": "codex_cli_rs", "source": {"subagent": {"other": "guardian"}}').replace("grep -n round", "echo guardian")
+        self.assertIn("subagent", guardian)
+        open(os.path.join(d, "rollout-zzz-guardian.jsonl"), "w").write(guardian)
+        reviewer = text.replace("$alibi-start fix rounding", "You are one reviewer on a panel. Follow these instructions").replace("grep -n round", "echo reviewer")
+        self.assertIn("one reviewer on a panel", reviewer)
+        open(os.path.join(d, "rollout-zzz-reviewer.jsonl"), "w").write(reviewer)
+        for f in ("rollout-zzz-guardian.jsonl", "rollout-zzz-reviewer.jsonl"):
+            os.utime(os.path.join(d, f), (time.time() + 50, time.time() + 50))
+        self.fallback()
+        whats = [r["what"] for r in read_jsonl(os.path.join(self.p.alibi, "run.jsonl"))]
+        self.assertEqual(whats[0], "grep -n round calc.py")
+        self.assertFalse([w for w in whats if "guardian" in w or "reviewer" in w])
+
+    def test_session_is_chosen_by_its_last_entry_not_file_time(self):
+        d = os.path.join(self.p.codex_home, "sessions", "2026", "12", "17")
+        mine = os.path.join(d, os.listdir(d)[0])
+        old = os.path.join(d, "rollout-zzz-older.jsonl")
+        lines = [json.loads(l) for l in open(mine)]
+        for j in lines:  # same project, but everything in it happened an hour earlier
+            t = time.mktime(time.strptime(j["timestamp"][:19], "%Y-%m-%dT%H:%M:%S")) - 3600
+            j["timestamp"] = time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(t)) + ".000Z"
+        open(old, "w").write("\n".join(json.dumps(j) for j in lines).replace("grep -n round", "echo older") + "\n")
+        os.utime(old, (time.time() + 50, time.time() + 50))   # newer file time
+        os.utime(mine, (time.time() - 5000, time.time() - 5000))  # Windows keeps the start time
+        self.fallback()
+        self.assertEqual(read_jsonl(os.path.join(self.p.alibi, "run.jsonl"))[0]["what"], "grep -n round calc.py")
+
     def test_redo_appends(self):
         self.fallback()
         open(os.path.join(self.p.alibi, "started_at"), "w").write(str(int(self.started + 60)))

@@ -62,21 +62,50 @@ def under(path, root):
     return path == root or path.startswith(root.rstrip(os.sep) + os.sep)
 
 
+def is_helper(lines):
+    """Sessions Codex starts on its own behalf for the same folder, which are not the agent's work:
+    its approval helper (a "subagent" session) and Alibi's own Codex reviewer."""
+    for ln in lines[:80]:
+        p = ln.get("payload") if isinstance(ln.get("payload"), dict) else ln
+        if ln.get("type") == "session_meta" or (isinstance(p, dict) and "cwd" in p and "id" in p):
+            src = p.get("source") if isinstance(p, dict) else None
+            if isinstance(src, dict) and "subagent" in src:
+                return True
+        if "You are one reviewer on a panel" in json.dumps(ln)[:20000]:
+            return True
+    return False
+
+
+def last_ts(lines, fallback):
+    for ln in reversed(lines[-200:]):
+        t = ts(ln)
+        if t is not None:
+            return t
+    return fallback
+
+
 def find_session(proj, since):
-    """Newest session started in the project (or a subfolder); a session in a parent folder only if none."""
+    """The session for this run: the one in the project (or a subfolder) that was written to most recently,
+    going by its last entry. A file's modified time is no guide: on Windows it stays at the session's start
+    while the session runs. A session in a parent folder is used only if there is none in the project."""
     home = os.environ.get("CODEX_HOME") or os.path.join(os.path.expanduser("~"), ".codex")
     files = glob.glob(os.path.join(home, "sessions", "**", "*.jsonl"), recursive=True)
     files.sort(key=lambda f: os.path.getmtime(f), reverse=True)
-    parent = None
+    here, parent = [], []
     for f in files[:60]:
-        if os.path.getmtime(f) < since - 60:
-            break
-        cwd = session_cwd(read_jsonl(f)[:60])
-        if cwd and under(cwd, proj):
-            return f
-        if cwd and parent is None and under(proj, cwd):
-            parent = f
-    return parent
+        lines = read_jsonl(f)
+        cwd = session_cwd(lines[:60])
+        if not cwd or is_helper(lines):
+            continue
+        last = last_ts(lines, os.path.getmtime(f))
+        if last < since - 60:
+            continue
+        if under(cwd, proj):
+            here.append((last, f))
+        elif under(proj, cwd):
+            parent.append((last, f))
+    best = here or parent
+    return max(best)[1] if best else None
 
 
 def ts(ln):
