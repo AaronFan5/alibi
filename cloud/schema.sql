@@ -51,6 +51,12 @@ language sql stable set search_path = public as $$
   select auth.uid() is not null and coalesce(auth.jwt() -> 'app_metadata' ->> 'provider', '') = 'github';
 $$;
 
+-- A do-nothing call that works without signing in. The keep-alive job on GitHub uses it so the
+-- free Supabase project isn't paused for inactivity. It reads and returns nothing about any run.
+create or replace function public.alibi_ping() returns int
+language sql stable set search_path = public as $$ select 1; $$;
+grant execute on function public.alibi_ping() to anon, authenticated;
+
 -- Add one run. Returns its id.
 -- Limits, so someone with the public key can't flood the database (the free plan holds 500 MB):
 --   * one run is at most about 2 MB, and its review data at most 256 KB

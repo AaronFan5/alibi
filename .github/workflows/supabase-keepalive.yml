@@ -10,6 +10,6 @@ jobs:
       - name: Ping Alibi's cloud
         run: |
           KEY=sb_publishable_mOUqCnWlvo7W_BwCvZXHpw_hTfWwEWx
-          curl -sf -X POST https://eizrdfhtgcvwkswqctdl.supabase.co/rest/v1/rpc/alibi_list_runs \
+          curl -sf -X POST https://eizrdfhtgcvwkswqctdl.supabase.co/rest/v1/rpc/alibi_ping \
             -H "apikey: $KEY" -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" \
-            -d '{"project_key":"proj_keepalive_keepalive_keepalive","max_rows":1}'
+            -d '{}'
