@@ -69,7 +69,14 @@ def status():
     if os.path.exists(LOG):
         tail = open(LOG, errors="replace").read()[-1500:]
     act, result = activity()
-    return {"running": running, "box": state["box"], "doing": act, "result": result, "code": None if running or not p else p.returncode,
+    # A redo can finish without its review (the agent's own approval check may block it, or it may stop early).
+    # Then the page still shows the verdict from before the change, so it has to say so.
+    rj = os.path.join(D, "review.json")
+    reviewed = None
+    if p and not running and state["started"]:
+        reviewed = os.path.exists(rj) and os.path.getmtime(rj) >= state["started"] - 1
+    return {"reviewed": reviewed, "review_cmd": {"codex": "$alibi-review", "antigravity": "/alibi-review"}.get(host(), "/alibi:review"),
+            "running": running, "box": state["box"], "doing": act, "result": result, "code": None if running or not p else p.returncode,
             "seconds": int(time.time() - state["started"]) if state["started"] else 0, "log": tail,
             "claude": bool(find_codex() if host() == "codex" else shutil.which("agy") if host() == "antigravity" else shutil.which("claude")),
             "host": host()}

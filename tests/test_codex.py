@@ -365,6 +365,16 @@ class TestRedoServer(unittest.TestCase):
         self.assertEqual(args[:4], ["exec", "--sandbox", "workspace-write", "--json"])
         self.assertIn("alibi-redo skill with these arguments: d1 use 3 places", args[4])
         self.assertEqual(st["result"], "Redone.")
+        # The fake agent changed nothing and never reviewed again: the page must be told its verdict is old.
+        self.assertIs(st["reviewed"], False)
+        json.dump({}, open(os.path.join(self.p.alibi, "review.json"), "w"))
+        self.assertIs(self.get("/alibi/status")["reviewed"], True)
+
+    def test_page_warns_when_a_redo_was_not_reviewed(self):
+        self.assertIsNone(self.get("/alibi/status")["reviewed"])  # no redo yet: nothing to warn about
+        page = open(os.path.join(SCRIPTS, "render.py"), encoding="utf-8").read()
+        self.assertIn("Code changed, not reviewed yet.", page)
+        self.assertIn("s.reviewed===false", page)
 
 
 class TestRedoServerClaudeUnchanged(TestRedoServer):
