@@ -196,6 +196,10 @@ class TestCloudSaving(unittest.TestCase):
         self.assertIn("proj_", page)
         self.assertIn("Project Runs", page)
         self.assertNotIn("__SETTINGS__", page)
+        # The page must call the database as the signed-in user, not with the public key alone.
+        self.assertIn('"token": "%s"' % TOKEN, page)
+        self.assertIn("token:(PRE&&PRE.token)", page)
+        self.assertIn("'Bearer '+(s.token||s.key)", page)
 
 
 if __name__ == "__main__":

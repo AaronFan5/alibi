@@ -45,7 +45,7 @@ for(const [k,id] of [['url','url'],['key','key'],['project_key','pk']])$(id).val
 if(PRE&&PRE.project)$('h').textContent='Project Runs · '+PRE.project;
 if(PRE&&PRE.url)$('set').style.display='none';
 let RUNS=[];
-const S=()=>({url:$('url').value.trim().replace(/\/+$/,''),key:$('key').value.trim(),project_key:$('pk').value.trim()});
+const S=()=>({url:$('url').value.trim().replace(/\/+$/,''),key:$('key').value.trim(),project_key:$('pk').value.trim(),token:(PRE&&PRE.token)||''});
 const rpc=(s,fn,args)=>fetch(`${s.url}/rest/v1/rpc/${fn}`,{method:'POST',headers:{apikey:s.key,Authorization:'Bearer '+(s.token||s.key),'Content-Type':'application/json'},body:JSON.stringify(args)});
 function when(t){const d=new Date(t);return d.toLocaleDateString(undefined,{month:'short',day:'numeric'})+' '+d.toLocaleTimeString(undefined,{hour:'numeric',minute:'2-digit'})}
 function cls(v){return v==='AT RISK'?'risk':(v==='NO REVIEW'?'none':'ok')}
