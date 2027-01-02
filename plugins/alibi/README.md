@@ -33,7 +33,7 @@ agy plugin install https://github.com/AaronFan5/alibi/tree/main/plugins/alibi-an
 
 To update Alibi in Antigravity, close Antigravity first, then run the install command again.
 
-You need Python 3 and git. On Windows, install Python from [python.org](https://www.python.org/downloads/) and tick "Add python.exe to PATH". The `python` command that comes with Windows only opens the Microsoft Store.
+You need Python 3 and git. On Windows, install Python from [python.org](https://www.python.org/downloads/) and tick "Add python.exe to PATH". The `python` command that comes with Windows only opens the Microsoft Store. In Codex on Windows, if Python is installed only for your user, Codex will ask you to approve running Alibi's steps outside its sandbox.
 
 ## Usage
 
